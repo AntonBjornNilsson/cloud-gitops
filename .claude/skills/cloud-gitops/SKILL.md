@@ -35,6 +35,7 @@ read `.agents/skills/cloud-gitops-architecture/SKILL.md`. This file is the quick
    | `observability-substitutions` (`flux-substitutions/observability.yaml`) | Grafana OIDC (`victoriametrics_*`), `ntfy_*`, `grafana_admin_*`, `homeassistant_token` |
    | `storage-substitutions` (`flux-substitutions/storage.yaml`) | `nas_host`, `nas_client_network`, `truenas_api_key` |
    | `claude-agent-substitutions` (`flux-substitutions/claude-agent.yaml`) | GitHub App, `ghcr_repo`, Claude token |
+   | `ci-substitutions` (`flux-substitutions/ci.yaml`) | ARC runners' GitHub App (`arc_*`), read only by `system-github-runners-config` |
    | `media-substitutions` (`flux-substitutions/media.yaml`) | `pia_*`, *arr API keys, dispatcharr, jellyfin, tracearr |
    | `apps-substitutions` (`flux-substitutions/apps.yaml`) | headlamp, open-webui, homepage, weather, vaultwarden, unifi |
    | `cloudflare-substitutions` (`cloudflare/`) | `cloudflare_*` |
@@ -61,7 +62,7 @@ read `.agents/skills/cloud-gitops-architecture/SKILL.md`. This file is the quick
 cluster/flux-system/        Flux bootstrap: gotk-*, secrets-repo.yaml, flux-components.yaml (./components), flux-services.yaml (./services)
 cluster/cluster-oidc-admin.yaml  OIDC admin ClusterRoleBinding
 components/kustomization.yaml    ON/OFF switch for infrastructure (list of system-*.yaml Flux Kustomizations)
-components/<category>/<name>/    hardware | networking | observability | security | storage
+components/<category>/<name>/    ci | hardware | networking | observability | security | storage
 services/kustomization.yaml      ON/OFF switch for user apps (list of directories)
 services/<category>/<name>/      ai | demo | game-servers | home-automation | management | media/{getting,sorting,playing} | security
 scripts/                         flux-all.sh (suspend|resume all), check-substitutions.py, migrate-pvc.sh
@@ -69,7 +70,7 @@ TODO                             user's backlog (">" = done)
 ```
 
 Enable/disable = uncomment/comment the line in `components/kustomization.yaml` or `services/kustomization.yaml`.
-Currently disabled examples: stalkarr, github-runners, skyrim, coroot (components).
+Currently disabled examples: stalkarr, skyrim, coroot (components).
 
 ## Components (infrastructure)
 
@@ -243,6 +244,10 @@ Pod and its controller. Current exceptions:
 - Kepler: root (RAPL `energy_uj` is root-only), hostPID, SYS_PTRACE and AppArmor unconfined (reads other processes'
   `/proc/<pid>/exe` and `environ`), the node's `/proc` and `/sys` read-only. Not privileged.
 - AppArmor `Unconfined` (`restrict-apparmor-profiles`): Kepler and node-exporter (systemd collector's D-Bus calls).
+- GitHub Actions runners (`components/ci/github-runners`, pods `homelab-*` in `arc-runners`): the rootless BuildKit
+  sidecar needs seccomp + AppArmor `Unconfined`, `SETUID`/`SETGID` and privilege escalation (newuidmap) for its user
+  namespace (`restrict-seccomp`, `restrict-seccomp-strict`, `restrict-apparmor-profiles`, `disallow-capabilities-strict`,
+  `disallow-privilege-escalation`); the runner container stays restricted. Runner egress: public internet on 80/443 only.
 - Host in probes (`disallow-host-probes`): MetalLB's hostNetwork speaker and frr-k8s probe `127.0.0.1`.
 - hostPath (`disallow-host-path` + `restrict-volume-types`): gluetun pods' `/dev/net/tun` (dispatcharr, prowlarr,
   qbittorrent), matter-server, node-exporter, smartctl-exporter, vlagent, kepler.

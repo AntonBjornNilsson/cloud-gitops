@@ -204,6 +204,9 @@ spec:
             env:
               - name: BUILDKIT_HOST
                 value: tcp://127.0.0.1:1234
+              # Plain `docker build` too (the hook creates this builder)
+              - name: BUILDX_BUILDER
+                value: homelab
               - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
                 value: /home/runner/hooks/job-started.sh
             securityContext:
