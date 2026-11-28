@@ -1,0 +1,52 @@
+# Runner pods run whatever a workflow says, so treat them as hostile:
+# - no ingress at all (BuildKit listens on the pod's loopback only);
+# - egress to DNS and to the public internet on HTTP(S), nothing else: no other
+#   pods, no nodes, no Kubernetes API, no LAN (private, CGNAT and link-local
+#   ranges are cut out of 0.0.0.0/0). The pod network is IPv4-only.
+# Build steps share the pod's network, so the same rules apply inside builds.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: arc-runners
+  namespace: arc-runners
+spec:
+  endpointSelector: {}
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+    # Harbor (components/storage/harbor), once enabled: push through Traefik.
+    # Add arc-runners to Traefik's ingress policy on 8443 at the same time.
+    # - toEndpoints:
+    #     - matchLabels:
+    #         io.kubernetes.pod.namespace: traefik
+    #         app.kubernetes.io/name: traefik
+    #   toPorts:
+    #     - ports:
+    #         - port: "8443"
+    #           protocol: TCP

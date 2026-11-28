@@ -92,6 +92,13 @@
       minimumReleaseAge: "7 days",
       labels: ["dependencies", "core-infra"],
     },
+    // ARC: the controller and scale set charts must stay on the same version,
+    // so one PR bumps both (components/ci/github-runners)
+    {
+      matchPackageNames: ["gha-runner-scale-set-controller", "gha-runner-scale-set"],
+      groupName: "actions-runner-controller",
+      automerge: false,
+    },
     // Majors get PRs without a Dependency Dashboard tick; the claude-agent's
     // weekly updates run decides from the release notes whether to merge them
     {

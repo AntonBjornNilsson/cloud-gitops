@@ -161,6 +161,10 @@ spec:
       # the CEL one also checks the appArmorProfile field these two set.
       restrict-apparmor-profiles:
         matchConditions:
+          # GitHub runners' rootless BuildKit sidecar: creates a user namespace (Ubuntu's
+          # AppArmor restricts that for confined processes)
+          - name: github-runners
+            expression: "!(object.metadata.namespace == 'arc-runners' && object['metadata']['name'].startsWith('homelab-'))"
           # Kepler: the runtime's default profile blocks reading other processes'
           # /proc/<pid>/exe and environ
           - name: kepler
@@ -174,12 +178,19 @@ spec:
             expression: "!(object.metadata.namespace == 'victoriametrics' && object['metadata']['name'].startsWith('victoriametrics-prometheus-node-exporter'))"
       restrict-seccomp:
         matchConditions:
+          # GitHub runners' rootless BuildKit sidecar: unshare/mount for its user namespace,
+          # which RuntimeDefault blocks
+          - name: github-runners
+            expression: "!(object.metadata.namespace == 'arc-runners' && object['metadata']['name'].startsWith('homelab-'))"
           - name: kube-system
             expression: "!(object.metadata.namespace == 'kube-system')"
       # --- Restricted profile. Every other workload runs as non-root with no
       # capabilities, no privilege escalation and the RuntimeDefault seccomp profile.
       disallow-capabilities-strict:
         matchConditions:
+          # GitHub runners' rootless BuildKit sidecar: SETUID/SETGID for newuidmap/newgidmap
+          - name: github-runners
+            expression: "!(object.metadata.namespace == 'arc-runners' && object['metadata']['name'].startsWith('homelab-'))"
           # Coroot node-agent: privileged (see disallow-privileged-containers)
           - name: coroot
             expression: "!(object.metadata.namespace == 'coroot' && object['metadata']['name'].startsWith('coroot-node-agent'))"
@@ -214,6 +225,10 @@ spec:
             expression: "!(object.metadata.namespace == 'unifi' && object['metadata']['name'].startsWith('unifi'))"
       disallow-privilege-escalation:
         matchConditions:
+          # GitHub runners' rootless BuildKit sidecar: newuidmap/newgidmap get their
+          # capabilities from file capabilities, which no-new-privileges ignores
+          - name: github-runners
+            expression: "!(object.metadata.namespace == 'arc-runners' && object['metadata']['name'].startsWith('homelab-'))"
           # Coroot node-agent: privileged (see disallow-privileged-containers)
           - name: coroot
             expression: "!(object.metadata.namespace == 'coroot' && object['metadata']['name'].startsWith('coroot-node-agent'))"
@@ -292,6 +307,9 @@ spec:
             expression: "!(object.metadata.namespace == 'ollama' && object['metadata']['name'].startsWith('ollama'))"
       restrict-seccomp-strict:
         matchConditions:
+          # GitHub runners' rootless BuildKit sidecar (see restrict-seccomp)
+          - name: github-runners
+            expression: "!(object.metadata.namespace == 'arc-runners' && object['metadata']['name'].startsWith('homelab-'))"
           # Coroot node-agent: privileged, no seccomp profile set by the operator
           - name: coroot
             expression: "!(object.metadata.namespace == 'coroot' && object['metadata']['name'].startsWith('coroot-node-agent'))"

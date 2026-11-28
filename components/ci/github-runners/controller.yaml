@@ -1,0 +1,89 @@
+# GitHub Actions Runner Controller (ARC, runner scale set mode). The controller and
+# the scale set's listener pod run here; runner pods run in arc-runners (config/).
+#
+# Nothing is exposed to the internet: the listener long-polls GitHub over outbound
+# HTTPS for queued jobs (no webhooks, no Ingress, no tunnel), and each runner pod
+# fetches its one job the same way, then is deleted. See README.md.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arc-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+---
+# Runner pods (config/). Created here because the controller chart (watching only
+# this namespace) puts its namespaced Role and RoleBinding in it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: arc-runners
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: arc
+  namespace: arc-system
+spec:
+  type: oci
+  interval: 12h
+  url: oci://ghcr.io/actions/actions-runner-controller-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: arc
+  namespace: arc-system
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: gha-runner-scale-set-controller
+      # Exact: the controller and the scale set chart (config/runners.yaml) must be
+      # the same version; bump both together.
+      version: "0.15.1"
+      sourceRef:
+        kind: HelmRepository
+        name: arc
+        namespace: arc-system
+      interval: 12h
+  timeout: 5m
+  install:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    crds: CreateReplace
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 3m
+    remediation:
+      retries: 3
+  values:
+    replicaCount: 1
+    flags:
+      logLevel: info
+      logFormat: json
+      # Namespaced RBAC for runner pods/secrets instead of cluster-wide
+      watchSingleNamespace: arc-runners
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi

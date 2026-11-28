@@ -1,0 +1,234 @@
+# Runner scale set "homelab" (workflows: `runs-on: homelab`). Ephemeral: one pod
+# per job, deleted when the job ends, so nothing carries over between jobs.
+#
+# Each runner pod has two containers:
+# - runner: the Actions runner, restricted profile (non-root, no capabilities,
+#   no privilege escalation, so its passwordless sudo does nothing).
+# - buildkitd: rootless BuildKit on 127.0.0.1:1234 for image builds, the
+#   docker daemon replacement. It runs as uid 1000; build steps run as "root"
+#   inside a user namespace mapped to unprivileged host uids. Creating that user
+#   namespace needs seccomp and AppArmor unconfined plus SETUID/SETGID for
+#   newuidmap (tested: RuntimeDefault blocks it, and the full process sandbox
+#   can't mount /proc in a pod), hence the Kyverno exception for these pods.
+#   This is the only container with any relaxation; no privileged mode, no
+#   docker socket, no host mounts.
+#
+# Namespace arc-runners is in ../controller.yaml (the controller chart binds its
+# namespaced Role there).
+---
+# GitHub App the controller and listener authenticate as. Permissions: for an
+# organization URL, Organization "Self-hosted runners: read and write"; for a
+# repository URL, Repository "Administration: read and write". Nothing else.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: arc-github-app
+  namespace: arc-runners
+type: Opaque
+# All base64 in "data": Flux substitution would turn the numeric IDs into numbers, which stringData rejects
+data:
+  github_app_id: "${arc_github_app_id_b64}"
+  github_app_installation_id: "${arc_github_app_installation_id_b64}"
+  github_app_private_key: "${arc_github_app_private_key_b64}"
+---
+# Runs at the start of every job: makes `docker buildx build` use this pod's
+# BuildKit without a setup step (there is no docker daemon).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runner-hooks
+  namespace: arc-runners
+data:
+  job-started.sh: |
+    #!/bin/sh
+    docker buildx create --name homelab --driver remote --use tcp://127.0.0.1:1234 >/dev/null 2>&1 || true
+---
+# CI never preempts homelab workloads and is the first to go under node pressure
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: github-runners
+value: -10
+preemptionPolicy: Never
+globalDefault: false
+description: GitHub Actions runner pods; below every other workload.
+---
+# Hard ceiling for the namespace, whatever maxRunners says
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: arc-runners
+  namespace: arc-runners
+spec:
+  hard:
+    pods: "4"
+    requests.cpu: "2"
+    requests.memory: 4Gi
+    limits.memory: 16Gi
+    limits.ephemeral-storage: 100Gi
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: arc
+  namespace: arc-runners
+spec:
+  type: oci
+  interval: 12h
+  url: oci://ghcr.io/actions/actions-runner-controller-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: homelab
+  namespace: arc-runners
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      # Same version as the controller (../controller.yaml)
+      version: "0.15.1"
+      sourceRef:
+        kind: HelmRepository
+        name: arc
+        namespace: arc-runners
+      interval: 12h
+  timeout: 5m
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 3m
+    remediation:
+      retries: 3
+  values:
+    # An organization (https://github.com/<org>) or a single repository
+    # (https://github.com/<owner>/<repo>); personal accounts have no account-wide runners.
+    githubConfigUrl: "${arc_github_config_url}"
+    githubConfigSecret: arc-github-app
+    runnerScaleSetName: homelab
+    # GitHub's default runner group: public repositories are not allowed to use it
+    # unless that is switched on in the organization's settings.
+    runnerGroup: default
+    minRunners: 0
+    maxRunners: 2
+    controllerServiceAccount:
+      namespace: arc-system
+      name: arc-gha-rs-controller
+    listenerTemplate:
+      spec:
+        automountServiceAccountToken: true
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          runAsGroup: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: listener
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 128Mi
+    template:
+      spec:
+        # Jobs get no Kubernetes credentials (and the network policy blocks the API anyway)
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        priorityClassName: github-runners
+        # Not on the control-plane node
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        initContainers:
+          # Native sidecar: started (and ready) before the runner, stopped after it
+          - name: buildkitd
+            image: moby/buildkit:v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
+            restartPolicy: Always
+            args:
+              - --addr
+              - tcp://127.0.0.1:1234
+              - --oci-worker-no-process-sandbox
+            startupProbe:
+              exec:
+                command: ["buildctl", "--addr", "tcp://127.0.0.1:1234", "debug", "workers"]
+              periodSeconds: 2
+              failureThreshold: 60
+            securityContext:
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: true
+              capabilities:
+                drop: ["ALL"]
+                add: ["SETUID", "SETGID"]
+              seccompProfile:
+                type: Unconfined
+              appArmorProfile:
+                type: Unconfined
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+                ephemeral-storage: 1Gi
+              limits:
+                cpu: "3"
+                memory: 4Gi
+                ephemeral-storage: 40Gi
+            volumeMounts:
+              - name: buildkit
+                mountPath: /home/user/.local/share/buildkit
+        containers:
+          - name: runner
+            image: ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
+            command: ["/home/runner/run.sh"]
+            env:
+              - name: BUILDKIT_HOST
+                value: tcp://127.0.0.1:1234
+              - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                value: /home/runner/hooks/job-started.sh
+            securityContext:
+              runAsUser: 1001
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+                ephemeral-storage: 1Gi
+              limits:
+                cpu: "2"
+                memory: 3Gi
+                ephemeral-storage: 10Gi
+            volumeMounts:
+              - name: hooks
+                mountPath: /home/runner/hooks
+                readOnly: true
+        volumes:
+          - name: buildkit
+            emptyDir:
+              sizeLimit: 30Gi
+          - name: hooks
+            configMap:
+              name: runner-hooks
+              defaultMode: 0555

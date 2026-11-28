@@ -1,0 +1,25 @@
+# Separate Kustomization: the runner scale set needs the GitHub App credentials
+# from ci-substitutions, and the controller's CRDs (system-github-runners) first.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: system-github-runners-config
+  namespace: flux-system
+spec:
+  interval: 2m0s
+  path: ./components/ci/github-runners/config
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: system-github-runners
+  retryInterval: 1m0s
+  timeout: 5m0s
+  wait: true
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: flux-substitutions
+      - kind: Secret
+        name: ci-substitutions
