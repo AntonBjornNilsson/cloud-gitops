@@ -294,6 +294,9 @@ spec:
           - domain: ["unifi.${domain}"]
             subject: "group:unifi"
             policy: one_factor
+          - domain: ["unpackerr.${domain}"]
+            subject: "group:unpackerr"
+            policy: one_factor
       session:
         name: authelia_session
         same_site: "lax"

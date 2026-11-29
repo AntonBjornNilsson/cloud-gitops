@@ -15,6 +15,7 @@ resources:
   - media/getting/jellyseerr
   - media/getting/dispatcharr
   - media/getting/cleanuparr
+  - media/getting/unpackerr
 
   # Sorting
   - media/sorting/radarr

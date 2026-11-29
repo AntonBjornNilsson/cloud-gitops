@@ -270,6 +270,14 @@ spec:
         - ports:
             - port: "7878"
               protocol: TCP
+    # Queue polling from Unpackerr
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: unpackerr
+      toPorts:
+        - ports:
+            - port: "7878"
+              protocol: TCP
     # Profile and custom format sync from Recyclarr
     - fromEndpoints:
         - matchLabels:

@@ -1,0 +1,237 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unpackerr
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+---
+# Media library on the NAS (NFS share of tank/media). One static PV per namespace:
+# a PV binds to a single PVC, and PSS restricted does not allow inline nfs volumes.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: media-unpackerr
+spec:
+  capacity:
+    storage: 13Ti
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: unpackerr
+    name: media
+  mountOptions:
+    - nfsvers=4.2
+    - hard
+    - noatime
+  nfs:
+    server: ${nas_host}
+    path: /mnt/tank/media/Shared
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media
+  namespace: unpackerr
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: media-unpackerr
+  resources:
+    requests:
+      storage: 13Ti
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: unpackerr
+  namespace: unpackerr
+type: Opaque
+stringData:
+  sonarr-api-key: "${sonarr_api_key}"
+  radarr-api-key: "${radarr_api_key}"
+---
+# Extracts RAR'd releases that Sonarr/Radarr can't import on their own. It polls their
+# queues, unpacks completed downloads next to the archives (same /data path as qBittorrent
+# and the *arrs), lets the app import, then deletes the extracted copy. The archives stay
+# for seeding. All configuration is env: no state to keep, so no config volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unpackerr
+  namespace: unpackerr
+spec:
+  # Two instances would extract the same download twice
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: unpackerr
+  template:
+    metadata:
+      labels:
+        app: unpackerr
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: unpackerr
+          image: ghcr.io/unpackerr/unpackerr:v1.0.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: TZ
+              value: "Europe/Stockholm"
+            - name: UN_LOG_QUEUES
+              value: "10m"
+            - name: UN_INTERVAL
+              value: "2m"
+            - name: UN_PARALLEL
+              value: "1"
+            # Web UI behind Authelia forward-auth: trust its user header. Only Traefik
+            # can reach the port (CiliumNetworkPolicy), and Traefik overwrites the header.
+            - name: UN_WEBSERVER_LISTEN_ADDR
+              value: "0.0.0.0:5656"
+            - name: UN_WEBSERVER_UI_PASSWORD
+              value: "webauth:Remote-User"
+            - name: UN_SONARR_0_URL
+              value: "http://sonarr.sonarr.svc.cluster.local:8989"
+            - name: UN_SONARR_0_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: unpackerr
+                  key: sonarr-api-key
+            - name: UN_SONARR_0_PATHS_0
+              value: "/data/downloading"
+            - name: UN_RADARR_0_URL
+              value: "http://radarr.radarr.svc.cluster.local:7878"
+            - name: UN_RADARR_0_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: unpackerr
+                  key: radarr-api-key
+            - name: UN_RADARR_0_PATHS_0
+              value: "/data/downloading"
+          ports:
+            - name: http
+              containerPort: 5656
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: media
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unpackerr
+  namespace: unpackerr
+spec:
+  selector:
+    app: unpackerr
+  ports:
+    - name: http
+      port: 5656
+      targetPort: 5656
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: unpackerr
+  namespace: unpackerr
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Unpackerr"
+    gethomepage.dev/description: "Archive Extraction"
+    gethomepage.dev/group: "Downloads"
+    gethomepage.dev/icon: "unpackerr.png"
+    # Homepage looks for app.kubernetes.io/name=<ingress> by default
+    gethomepage.dev/pod-selector: "app=unpackerr"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: unpackerr.${domain}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: unpackerr
+                port:
+                  number: 5656
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: unpackerr
+  namespace: unpackerr
+spec:
+  endpointSelector:
+    matchLabels:
+      app: unpackerr
+  ingress:
+    # Web UI access from Traefik
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: traefik
+      toPorts:
+        - ports:
+            - port: "5656"
+              protocol: TCP
+    # Health checks and probes
+    - fromEntities:
+        - host
+        - remote-node
+        - health
+  egress:
+    # DNS resolution
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Queue polling on Sonarr and Radarr
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: sonarr
+      toPorts:
+        - ports:
+            - port: "8989"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: radarr
+      toPorts:
+        - ports:
+            - port: "7878"
+              protocol: TCP
