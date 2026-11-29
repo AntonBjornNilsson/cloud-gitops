@@ -201,6 +201,8 @@ spec:
       annotations:
         cert-manager.io/cluster-issuer: cloudflare-wildcard-issuer
         traefik.ingress.kubernetes.io/router.middlewares: ""
+        # Internet-facing: also served on the tunnel entrypoint
+        traefik.ingress.kubernetes.io/router.entrypoints: websecure,public
       # The chart's tls lists every session cookie host (auth.<domain> and
       # auth.<auth domain>). Left to Kyverno's add-ingress-tls, tls was only set
       # on create and missed the second host, which then got Traefik's
@@ -208,8 +210,6 @@ spec:
       tls:
         enabled: true
         secret: authelia-tls
-        # Internet-facing: also served on the tunnel entrypoint
-        traefik.ingress.kubernetes.io/router.entrypoints: websecure,public
     configMap:
       theme: dark
       # Requests through Cloudflare Access carry its JWT twice (CF_Authorization
