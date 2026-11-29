@@ -1,0 +1,21 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: system-exposure-map
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./components/observability/exposure-map
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: secrets-kustomization
+  retryInterval: 1m0s
+  timeout: 3m0s
+  wait: true
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: flux-substitutions

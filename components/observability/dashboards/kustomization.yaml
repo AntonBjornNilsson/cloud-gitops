@@ -16,6 +16,7 @@ resources:
   - generated/home-assistant.yaml
   - generated/power.yaml
   - generated/remote-access.yaml
+  - generated/exposure-map.yaml
   - generated/cilium-l7-proxy.yaml
   - generated/nas-storage.yaml
   - upstream.yaml

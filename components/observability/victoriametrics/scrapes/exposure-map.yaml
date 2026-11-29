@@ -1,0 +1,19 @@
+---
+# Exposure map (components/observability/exposure-map): declared vs observed
+# reachability of every hostname from the internet and the home network.
+# Results only change every 10 minutes (one pass), so a slow scrape is enough.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: exposure-map
+  namespace: victoriametrics
+spec:
+  namespaceSelector:
+    matchNames:
+      - exposure-map
+  selector:
+    matchLabels:
+      app: exposure-map
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 1m

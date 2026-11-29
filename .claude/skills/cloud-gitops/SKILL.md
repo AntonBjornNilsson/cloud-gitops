@@ -165,7 +165,8 @@ kubectl --context=<admin> -n cfgate-system get cloudflaretunnel,cloudflaredns,ht
 dig +short <host> @<zone nameserver>      # resolves publicly only once published
 ```
 From outside (mobile data) the host should redirect to Cloudflare Access; Traefik access logs show
-`"entryPointName":"public"` for tunnel traffic. Clients that cannot do a browser login (native/TV apps, APIs)
+`"entryPointName":"public"` for tunnel traffic. Within 10 minutes the Grafana **Exposure Map** dashboard
+(`components/observability/exposure-map/`) shows the host as public with its gates and a passing check. Clients that cannot do a browser login (native/TV apps, APIs)
 fail behind an allow policy: decide per app whether to use a service token (`non_identity` policy) or a bypass.
 
 Edge security (WAF custom rules, rate limiting, zone settings) is `components/networking/cloudflare-security/`:
@@ -336,6 +337,11 @@ backup**; only TrueNAS snapshots on the same disks (undo, not disaster recovery)
   in the CR. Images are pinned there (`name: ghcr.io/coroot/...`, Renovate customManager); ClickHouse's image comes
   with the operator chart. Community Edition has no SSO: Authelia forward-auth guards it and Coroot's anonymous role
   is Admin, so don't give a non-admin Authelia group access to the host.
+- Exposure map (`components/observability/exposure-map/`, dashboard Networking -> Exposure Map): every
+  host+path from Ingresses, IngressRoutes and cfgate HTTPRoutes, the gates the config declares on the internet
+  and home/Tailscale side (Access, Authelia + groups, app login), and an anonymous probe per side (internet via
+  public DNS and Cloudflare's edge). Alerts `ExposureUnexpectedPublic`/`ExposureMismatch`. A new kind of gate
+  or entrypoint needs a matching change in its `app/exposure.py`.
 - Kepler (`components/observability/kepler/`): CPU power per node/namespace/pod from the RAPL counters (package zone
   = whole CPU socket; `core` is part of it, never sum zones; wall power is higher). Pod informer in `apiserver`
   mode so the ClusterRole has no `nodes/proxy` (postRenderer). Per-process and VM metrics are off (pid label churn).

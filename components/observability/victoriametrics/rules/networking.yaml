@@ -424,3 +424,42 @@ spec:
           annotations:
             summary: "tailscaled on {{ $labels.ts_proxy_parent_name }} reports {{ $value }} health warning(s)"
             description: "e.g. logged out / expired node key, no DERP connection, or broken DNS. Run `tailscale status` (or check the log) in pod {{ $labels.pod }}."
+
+    # Exposure map (components/observability/exposure-map): what an anonymous
+    # request gets from the internet and the home network vs what the config
+    # declares. Dashboard: Networking -> Exposure Map.
+    - name: exposure
+      rules:
+        - alert: ExposureUnexpectedPublic
+          # Reached Authelia or the app itself from the internet, on a host+path
+          # whose config does not leave it open on purpose (Access bypass)
+          expr: |
+            (homelab_exposure_observed{side="internet"} > 0 <= 2)
+            unless on (target) (homelab_exposure_declared{side="internet"} > 0 <= 2)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.target }} answers from the internet without Cloudflare Access"
+            description: "An anonymous request from the internet got past Cloudflare Access (or there is none), but the config has Access in front of it or does not publish it at all. Check public DNS records, the cfgate Access application and the Ingress entrypoints."
+        - alert: ExposureMismatch
+          expr: |
+            homelab_exposure_mismatch == 1
+            unless on (target, side) ((homelab_exposure_observed{side="internet"} > 0 <= 2)
+              unless on (target) (homelab_exposure_declared{side="internet"} > 0 <= 2))
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.target }} ({{ $labels.side }}) answers differently from its config"
+            description: "The probe's answer is not one the declared gates allow, or the certificate is invalid. What it saw: homelab_exposure_probe_detail{target=\"{{ $labels.target }}\", side=\"{{ $labels.side }}\"} (Exposure Map dashboard)."
+        - alert: ExposureMapStale
+          expr: |
+            time() - homelab_exposure_last_run_timestamp_seconds > 1800
+            or homelab_exposure_run_errors == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Exposure map has not completed a pass for 30 minutes"
+            description: "The exposure-map exporter cannot read the cluster or its passes hang; the dashboard and the exposure alerts show old data. Check its log (namespace exposure-map)."

@@ -1,0 +1,1082 @@
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: exposure-map
+  namespace: grafana
+  labels:
+    app.kubernetes.io/managed-by: grafonnet
+  annotations:
+    # Grafana data links use ${...}; keep Flux from substituting them.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  allowCrossNamespaceImport: true
+  folder: "Networking"
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  json: |
+    {
+       "description": "Which hostnames answer from the internet and from the home network/Tailscale, and which gates (Cloudflare Access, Authelia, the app) stand in front of them.",
+       "graphTooltip": 1,
+       "panels": [
+          {
+             "collapsed": false,
+             "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 0
+             },
+             "id": 1,
+             "title": "Overview",
+             "type": "row"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Hostnames with at least one path published through the Cloudflare tunnel.",
+             "fieldConfig": {
+                "defaults": {
+                   "color": {
+                      "mode": "thresholds"
+                   },
+                   "noValue": "0",
+                   "thresholds": {
+                      "steps": [
+                         {
+                            "color": "blue",
+                            "value": null
+                         }
+                      ]
+                   },
+                   "unit": "short"
+                }
+             },
+             "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 0,
+                "y": 1
+             },
+             "id": 2,
+             "options": {
+                "colorMode": "background",
+                "graphMode": "none"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "count(count by (host) (homelab_exposure_declared{side=\"internet\"} > 0))",
+                   "legendFormat": ""
+                }
+             ],
+             "title": "Public hosts",
+             "type": "stat"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Host+paths published with a Cloudflare Access bypass (webhooks, OIDC machine endpoints, webfinger): anyone on the internet reaches Authelia or the app.",
+             "fieldConfig": {
+                "defaults": {
+                   "color": {
+                      "mode": "thresholds"
+                   },
+                   "thresholds": {
+                      "steps": [
+                         {
+                            "color": "green",
+                            "value": null
+                         },
+                         {
+                            "color": "orange",
+                            "value": 1
+                         }
+                      ]
+                   },
+                   "unit": "short"
+                }
+             },
+             "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 4,
+                "y": 1
+             },
+             "id": 3,
+             "options": {
+                "colorMode": "background",
+                "graphMode": "none"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "count(homelab_exposure_declared{side=\"internet\"} > 0 <= 2) or vector(0)",
+                   "legendFormat": ""
+                }
+             ],
+             "title": "Public paths without Access",
+             "type": "stat"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Hostnames only the home network and Tailscale (subnet router) can reach.",
+             "fieldConfig": {
+                "defaults": {
+                   "color": {
+                      "mode": "thresholds"
+                   },
+                   "noValue": "0",
+                   "thresholds": {
+                      "steps": [
+                         {
+                            "color": "blue",
+                            "value": null
+                         }
+                      ]
+                   },
+                   "unit": "short"
+                }
+             },
+             "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 8,
+                "y": 1
+             },
+             "id": 4,
+             "options": {
+                "colorMode": "background",
+                "graphMode": "none"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "count(count by (host) (homelab_exposure_declared{side=\"home\"} > 0) unless on (host) count by (host) (homelab_exposure_declared{side=\"internet\"} > 0))",
+                   "legendFormat": ""
+                }
+             ],
+             "title": "Home-only hosts",
+             "type": "stat"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Host+paths that skip Authelia forward-auth (label enable-oauth: \"false\"); the app does its own login.",
+             "fieldConfig": {
+                "defaults": {
+                   "color": {
+                      "mode": "thresholds"
+                   },
+                   "thresholds": {
+                      "steps": [
+                         {
+                            "color": "blue",
+                            "value": null
+                         }
+                      ]
+                   },
+                   "unit": "short"
+                }
+             },
+             "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 12,
+                "y": 1
+             },
+             "id": 5,
+             "options": {
+                "colorMode": "background",
+                "graphMode": "none"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "count(homelab_exposure_declared{side=\"home\"} == 1) or vector(0)",
+                   "legendFormat": ""
+                }
+             ],
+             "title": "Without Authelia (home)",
+             "type": "stat"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Probe answers the config does not allow, or invalid certificates. Details in the table below.",
+             "fieldConfig": {
+                "defaults": {
+                   "color": {
+                      "mode": "thresholds"
+                   },
+                   "thresholds": {
+                      "steps": [
+                         {
+                            "color": "green",
+                            "value": null
+                         },
+                         {
+                            "color": "red",
+                            "value": 1
+                         }
+                      ]
+                   },
+                   "unit": "short"
+                }
+             },
+             "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 16,
+                "y": 1
+             },
+             "id": 6,
+             "options": {
+                "colorMode": "background",
+                "graphMode": "none"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "sum(homelab_exposure_mismatch) or vector(0)",
+                   "legendFormat": ""
+                }
+             ],
+             "title": "Mismatches",
+             "type": "stat"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "The exporter checks everything every 10 minutes.",
+             "fieldConfig": {
+                "defaults": {
+                   "color": {
+                      "mode": "thresholds"
+                   },
+                   "decimals": 0,
+                   "noValue": "no data",
+                   "thresholds": {
+                      "steps": [
+                         {
+                            "color": "green",
+                            "value": null
+                         },
+                         {
+                            "color": "orange",
+                            "value": 1200
+                         },
+                         {
+                            "color": "red",
+                            "value": 1800
+                         }
+                      ]
+                   },
+                   "unit": "s"
+                }
+             },
+             "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 20,
+                "y": 1
+             },
+             "id": 7,
+             "options": {
+                "colorMode": "background",
+                "graphMode": "none"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "time() - max(homelab_exposure_last_run_timestamp_seconds)",
+                   "legendFormat": ""
+                }
+             ],
+             "title": "Last pass",
+             "type": "stat"
+          },
+          {
+             "collapsed": false,
+             "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 5
+             },
+             "id": 8,
+             "title": "Map",
+             "type": "row"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Internet and Home / Tailscale: the gates the config puts in front (Ingress entrypoints and middlewares, cfgate route and Access application). The test columns: what a request without cookies got on that side. Authelia groups: who its access_control rules let in.",
+             "fieldConfig": {
+                "defaults": {
+                   "noValue": "-"
+                },
+                "overrides": [
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Host"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 230
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Path"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 150
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Internet"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 230
+                         },
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-background"
+                            }
+                         },
+                         {
+                            "id": "mappings",
+                            "value": [
+                               {
+                                  "options": {
+                                     "0": {
+                                        "color": "transparent",
+                                        "index": 0,
+                                        "text": "Not reachable"
+                                     },
+                                     "1": {
+                                        "color": "orange",
+                                        "index": 1,
+                                        "text": "App login only"
+                                     },
+                                     "2": {
+                                        "color": "green",
+                                        "index": 2,
+                                        "text": "Authelia"
+                                     },
+                                     "3": {
+                                        "color": "blue",
+                                        "index": 3,
+                                        "text": "Cloudflare Access → app login"
+                                     },
+                                     "4": {
+                                        "color": "dark-green",
+                                        "index": 4,
+                                        "text": "Cloudflare Access → Authelia"
+                                     }
+                                  },
+                                  "type": "value"
+                               }
+                            ]
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Internet test"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 170
+                         },
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-text"
+                            }
+                         },
+                         {
+                            "id": "mappings",
+                            "value": [
+                               {
+                                  "options": {
+                                     "-1": {
+                                        "color": "red",
+                                        "index": 0,
+                                        "text": "Error"
+                                     },
+                                     "0": {
+                                        "color": "text",
+                                        "index": 1,
+                                        "text": "Not in public DNS"
+                                     },
+                                     "1": {
+                                        "color": "orange",
+                                        "index": 2,
+                                        "text": "App answered"
+                                     },
+                                     "2": {
+                                        "color": "green",
+                                        "index": 3,
+                                        "text": "Authelia login"
+                                     },
+                                     "3": {
+                                        "color": "blue",
+                                        "index": 4,
+                                        "text": "Cloudflare Access login"
+                                     },
+                                     "5": {
+                                        "color": "purple",
+                                        "index": 5,
+                                        "text": "Cloudflare firewall"
+                                     },
+                                     "6": {
+                                        "color": "text",
+                                        "index": 6,
+                                        "text": "404"
+                                     },
+                                     "7": {
+                                        "color": "red",
+                                        "index": 7,
+                                        "text": "Unavailable (5xx)"
+                                     }
+                                  },
+                                  "type": "value"
+                               }
+                            ]
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Home / Tailscale"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 150
+                         },
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-background"
+                            }
+                         },
+                         {
+                            "id": "mappings",
+                            "value": [
+                               {
+                                  "options": {
+                                     "0": {
+                                        "color": "transparent",
+                                        "index": 0,
+                                        "text": "Not reachable"
+                                     },
+                                     "1": {
+                                        "color": "orange",
+                                        "index": 1,
+                                        "text": "App login only"
+                                     },
+                                     "2": {
+                                        "color": "green",
+                                        "index": 2,
+                                        "text": "Authelia"
+                                     },
+                                     "3": {
+                                        "color": "blue",
+                                        "index": 3,
+                                        "text": "Cloudflare Access → app login"
+                                     },
+                                     "4": {
+                                        "color": "dark-green",
+                                        "index": 4,
+                                        "text": "Cloudflare Access → Authelia"
+                                     }
+                                  },
+                                  "type": "value"
+                               }
+                            ]
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Home test"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 140
+                         },
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-text"
+                            }
+                         },
+                         {
+                            "id": "mappings",
+                            "value": [
+                               {
+                                  "options": {
+                                     "-1": {
+                                        "color": "red",
+                                        "index": 0,
+                                        "text": "Error"
+                                     },
+                                     "0": {
+                                        "color": "text",
+                                        "index": 1,
+                                        "text": "Not in public DNS"
+                                     },
+                                     "1": {
+                                        "color": "orange",
+                                        "index": 2,
+                                        "text": "App answered"
+                                     },
+                                     "2": {
+                                        "color": "green",
+                                        "index": 3,
+                                        "text": "Authelia login"
+                                     },
+                                     "3": {
+                                        "color": "blue",
+                                        "index": 4,
+                                        "text": "Cloudflare Access login"
+                                     },
+                                     "5": {
+                                        "color": "purple",
+                                        "index": 5,
+                                        "text": "Cloudflare firewall"
+                                     },
+                                     "6": {
+                                        "color": "text",
+                                        "index": 6,
+                                        "text": "404"
+                                     },
+                                     "7": {
+                                        "color": "red",
+                                        "index": 7,
+                                        "text": "Unavailable (5xx)"
+                                     }
+                                  },
+                                  "type": "value"
+                               }
+                            ]
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Check"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 90
+                         },
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-background"
+                            }
+                         },
+                         {
+                            "id": "mappings",
+                            "value": [
+                               {
+                                  "options": {
+                                     "0": {
+                                        "color": "green",
+                                        "index": 0,
+                                        "text": "OK"
+                                     },
+                                     "1": {
+                                        "color": "red",
+                                        "index": 1,
+                                        "text": "Mismatch"
+                                     }
+                                  },
+                                  "type": "value"
+                               }
+                            ]
+                         }
+                      ]
+                   }
+                ]
+             },
+             "gridPos": {
+                "h": 24,
+                "w": 24,
+                "x": 0,
+                "y": 6
+             },
+             "id": 9,
+             "options": {
+                "sortBy": [
+                   {
+                      "desc": true,
+                      "displayName": "Internet"
+                   }
+                ]
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target, host, path, app_namespace, ingress, route, access_policies, authelia_groups) (homelab_exposure_info)",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "A"
+                },
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target) (homelab_exposure_declared{side=\"internet\"})",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "B"
+                },
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target) (homelab_exposure_observed{side=\"internet\"})",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "C"
+                },
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target) (homelab_exposure_declared{side=\"home\"})",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "D"
+                },
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target) (homelab_exposure_observed{side=\"home\"})",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "E"
+                },
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target) (homelab_exposure_mismatch)",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "F"
+                }
+             ],
+             "title": "Hosts by place",
+             "transformations": [
+                {
+                   "id": "joinByField",
+                   "options": {
+                      "byField": "target",
+                      "mode": "outer"
+                   }
+                },
+                {
+                   "id": "organize",
+                   "options": {
+                      "excludeByName": {
+                         "Time": true,
+                         "Time 1": true,
+                         "Time 2": true,
+                         "Time 3": true,
+                         "Time 4": true,
+                         "Time 5": true,
+                         "Time 6": true,
+                         "Value #A": true,
+                         "__name__": true,
+                         "cluster": true,
+                         "container": true,
+                         "endpoint": true,
+                         "instance": true,
+                         "job": true,
+                         "namespace": true,
+                         "pod": true,
+                         "prometheus": true,
+                         "service": true,
+                         "target": true,
+                         "url": true
+                      },
+                      "indexByName": {
+                         "Value #B": 2,
+                         "Value #C": 3,
+                         "Value #D": 4,
+                         "Value #E": 5,
+                         "Value #F": 6,
+                         "access_policies": 8,
+                         "app_namespace": 9,
+                         "authelia_groups": 7,
+                         "host": 0,
+                         "ingress": 10,
+                         "path": 1,
+                         "route": 11
+                      },
+                      "renameByName": {
+                         "Value #B": "Internet",
+                         "Value #C": "Internet test",
+                         "Value #D": "Home / Tailscale",
+                         "Value #E": "Home test",
+                         "Value #F": "Check",
+                         "access_policies": "Access policies",
+                         "app_namespace": "Namespace",
+                         "authelia_groups": "Authelia groups",
+                         "host": "Host",
+                         "ingress": "Ingress",
+                         "path": "Path",
+                         "route": "Tunnel route"
+                      }
+                   }
+                }
+             ],
+             "type": "table"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Per side: the status and redirect target of the anonymous request (\"302 to Cloudflare Access\", \"302 to Authelia\", \"not in public DNS\", \"bad certificate (...)\").",
+             "fieldConfig": {
+                "defaults": {
+                   "noValue": "-"
+                },
+                "overrides": [
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Check"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 90
+                         },
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-background"
+                            }
+                         },
+                         {
+                            "id": "mappings",
+                            "value": [
+                               {
+                                  "options": {
+                                     "0": {
+                                        "color": "green",
+                                        "index": 0,
+                                        "text": "OK"
+                                     },
+                                     "1": {
+                                        "color": "red",
+                                        "index": 1,
+                                        "text": "Mismatch"
+                                     }
+                                  },
+                                  "type": "value"
+                               }
+                            ]
+                         }
+                      ]
+                   }
+                ]
+             },
+             "gridPos": {
+                "h": 10,
+                "w": 24,
+                "x": 0,
+                "y": 30
+             },
+             "id": 10,
+             "options": {
+                "sortBy": [
+                   {
+                      "desc": true,
+                      "displayName": "Check"
+                   }
+                ]
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (host, path, side, detail) (homelab_exposure_probe_detail) * on (host, path, side) group_left max by (host, path, side) (homelab_exposure_mismatch)",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "A"
+                }
+             ],
+             "title": "What the probes saw",
+             "transformations": [
+                {
+                   "id": "organize",
+                   "options": {
+                      "excludeByName": {
+                         "Time": true,
+                         "__name__": true,
+                         "cluster": true,
+                         "container": true,
+                         "endpoint": true,
+                         "instance": true,
+                         "job": true,
+                         "namespace": true,
+                         "pod": true,
+                         "prometheus": true,
+                         "service": true,
+                         "url": true
+                      },
+                      "renameByName": {
+                         "Value": "Check",
+                         "detail": "Answer",
+                         "host": "Host",
+                         "path": "Path",
+                         "side": "Side"
+                      }
+                   }
+                }
+             ],
+             "type": "table"
+          },
+          {
+             "collapsed": false,
+             "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 40
+             },
+             "id": 11,
+             "title": "History",
+             "type": "row"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Every host+path that answered from the internet (not \"not in public DNS\"). A new row is a newly published host.",
+             "fieldConfig": {
+                "defaults": {
+                   "mappings": [
+                      {
+                         "options": {
+                            "-1": {
+                               "color": "red",
+                               "index": 0,
+                               "text": "Error"
+                            },
+                            "0": {
+                               "color": "text",
+                               "index": 1,
+                               "text": "Not in public DNS"
+                            },
+                            "1": {
+                               "color": "orange",
+                               "index": 2,
+                               "text": "App answered"
+                            },
+                            "2": {
+                               "color": "green",
+                               "index": 3,
+                               "text": "Authelia login"
+                            },
+                            "3": {
+                               "color": "blue",
+                               "index": 4,
+                               "text": "Cloudflare Access login"
+                            },
+                            "5": {
+                               "color": "purple",
+                               "index": 5,
+                               "text": "Cloudflare firewall"
+                            },
+                            "6": {
+                               "color": "text",
+                               "index": 6,
+                               "text": "404"
+                            },
+                            "7": {
+                               "color": "red",
+                               "index": 7,
+                               "text": "Unavailable (5xx)"
+                            }
+                         },
+                         "type": "value"
+                      }
+                   ]
+                }
+             },
+             "gridPos": {
+                "h": 12,
+                "w": 12,
+                "x": 0,
+                "y": 41
+             },
+             "id": 12,
+             "options": {
+                "rowHeight": 0.80000000000000004,
+                "showValue": "never"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target) (homelab_exposure_observed{side=\"internet\"} != 0)",
+                   "legendFormat": "{{target}}"
+                }
+             ],
+             "title": "Internet answers",
+             "type": "state-timeline"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "When each host+path and side disagreed with its config.",
+             "fieldConfig": {
+                "defaults": {
+                   "mappings": [
+                      {
+                         "options": {
+                            "0": {
+                               "color": "green",
+                               "index": 0,
+                               "text": "OK"
+                            },
+                            "1": {
+                               "color": "red",
+                               "index": 1,
+                               "text": "Mismatch"
+                            }
+                         },
+                         "type": "value"
+                      }
+                   ]
+                }
+             },
+             "gridPos": {
+                "h": 12,
+                "w": 12,
+                "x": 12,
+                "y": 41
+             },
+             "id": 13,
+             "options": {
+                "rowHeight": 0.80000000000000004,
+                "showValue": "never"
+             },
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (target, side) (homelab_exposure_mismatch) == 1",
+                   "legendFormat": "{{target}} ({{side}})"
+                }
+             ],
+             "title": "Mismatches",
+             "type": "state-timeline"
+          }
+       ],
+       "refresh": "5m",
+       "schemaVersion": 39,
+       "tags": [
+          "networking",
+          "cloudflare",
+          "authelia",
+          "security"
+       ],
+       "time": {
+          "from": "now-7d",
+          "to": "now"
+       },
+       "timezone": "browser",
+       "title": "Exposure Map",
+       "uid": "exposure-map"
+    }

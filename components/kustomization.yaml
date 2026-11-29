@@ -22,6 +22,7 @@ resources:
   # Observability
   - observability/claude-agent/system-claude-agent.yaml
   - observability/victoriametrics/system-victoriametrics.yaml
+  - observability/exposure-map/system-exposure-map.yaml
   # - observability/coroot/system-coroot.yaml  # off: ~3.7 GiB for views VictoriaMetrics/Grafana and Pyroscope already cover; cluster is memory-bound
   - observability/grafana/system-grafana.yaml
   - observability/kepler/system-kepler.yaml

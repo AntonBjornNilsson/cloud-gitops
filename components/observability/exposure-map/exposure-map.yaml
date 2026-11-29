@@ -1,0 +1,172 @@
+# Exposure map: for every hostname an Ingress, IngressRoute or cfgate HTTPRoute
+# serves, what the config puts in front of it on the internet and on the home
+# network/Tailscale, and what an anonymous request actually gets on each side.
+# app/exposure.py; metrics homelab_exposure_*; Grafana dashboard "Exposure Map".
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exposure-map
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: exposure-map
+  namespace: exposure-map
+---
+# Read-only: the routing objects the map is built from
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: exposure-map
+rules:
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["list"]
+  - apiGroups: ["traefik.io"]
+    resources: ["ingressroutes"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: exposure-map
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: exposure-map
+subjects:
+  - kind: ServiceAccount
+    name: exposure-map
+    namespace: exposure-map
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: exposure-map
+  namespace: cfgate-system
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes"]
+    verbs: ["list"]
+  - apiGroups: ["cfgate.io"]
+    resources: ["cloudflareaccessapplications", "cloudflareaccesspolicies"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: exposure-map
+  namespace: cfgate-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: exposure-map
+subjects:
+  - kind: ServiceAccount
+    name: exposure-map
+    namespace: exposure-map
+---
+# Authelia's rendered configuration, for the access_control groups per host.
+# Only that section is parsed; the file also holds OIDC client secret digests.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: exposure-map
+  namespace: authelia
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["authelia"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: exposure-map
+  namespace: authelia
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: exposure-map
+subjects:
+  - kind: ServiceAccount
+    name: exposure-map
+    namespace: exposure-map
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exposure-map
+  namespace: exposure-map
+  labels:
+    app: exposure-map
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exposure-map
+  template:
+    metadata:
+      labels:
+        app: exposure-map
+    spec:
+      serviceAccountName: exposure-map
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exposure-map
+          image: python:3.15-alpine
+          command: ["python3", "/app/exposure.py"]
+          env:
+            - name: INTERVAL
+              value: "600"
+            # Hosts whose "/?rd=..." redirect means Authelia's login portal
+            - name: AUTH_HOSTS
+              value: "auth.${domain},auth.${auth_domain}"
+            # Home side: Traefik's websecure entrypoint, the same Service the
+            # LoadBalancer address (LAN, Tailscale subnet router) points at
+            - name: TRAEFIK_ADDR
+              value: "traefik.traefik.svc.cluster.local:443"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+          ports:
+            - name: metrics
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 60
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: app
+          configMap:
+            name: exposure-map-app

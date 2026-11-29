@@ -345,6 +345,22 @@ spec:
                       query: round(sum(increase(cloudflared_tunnel_total_requests[1h])))
                     - label: Tailnet routes
                       query: sum(tailscaled_approved_routes) or vector(0)
+            # The exposure map has no UI of its own; its data is the Grafana Exposure Map dashboard
+            - Exposure Map:
+                icon: mdi-shield-search
+                description: Which hosts answer from the internet and from home, and behind what
+                href: https://grafana.${domain}/d/exposure-map
+                widget:
+                  type: prometheusmetric
+                  url: http://vmsingle-vm-k8s-stack.victoriametrics.svc.cluster.local:8428
+                  refreshInterval: 300000
+                  metrics:
+                    - label: Public hosts
+                      query: count(count by (host) (homelab_exposure_declared{side="internet"} > 0)) or vector(0)
+                    - label: Home only
+                      query: count(count by (host) (homelab_exposure_declared{side="home"} > 0) unless on (host) count by (host) (homelab_exposure_declared{side="internet"} > 0)) or vector(0)
+                    - label: Mismatches
+                      query: sum(homelab_exposure_mismatch) or vector(0)
       bookmarks:
         - Everyday:
             - GitHub:

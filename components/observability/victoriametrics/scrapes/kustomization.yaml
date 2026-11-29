@@ -6,6 +6,7 @@ resources:
   - cfgate.yaml
   - cert-manager.yaml
   - dispatcharr.yaml
+  - exposure-map.yaml
   - flux.yaml
   - grafana.yaml
   - homeassistant.yaml
