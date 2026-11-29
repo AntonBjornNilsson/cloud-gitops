@@ -31,6 +31,10 @@ Every 10 minutes `app/exposure.py` (stdlib Python, run from a ConfigMap) does on
    only" (an app with nothing at that path looks like Traefik's 404) and a Cloudflare firewall block for
    any published state (e.g. the webhook rule only lets GitHub through).
 
+Every probe result carries two texts (`homelab_exposure_probe_detail{detail, expected}`): what the test got
+and what the config expects it to get. A failing check is listed with both in the dashboard's **Failing
+checks** table, its test cell in the map turns red with a ✗, and the alerts name both.
+
 Alerts (`victoriametrics/rules/networking.yaml`, group `exposure`): `ExposureUnexpectedPublic` (critical:
 the internet reaches Authelia or the app where the config has Access or does not publish it),
 `ExposureMismatch`, `ExposureMapStale`.

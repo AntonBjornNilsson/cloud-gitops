@@ -55,6 +55,23 @@ D_NONE, D_APP, D_AUTHELIA, D_ACCESS_APP, D_ACCESS_AUTHELIA = 0, 1, 2, 3, 4
 O_ERROR, O_UNPUBLISHED, O_APP, O_AUTHELIA, O_ACCESS = -1, 0, 1, 2, 3
 O_FIREWALL, O_NOT_FOUND, O_UNAVAILABLE = 5, 6, 7
 
+# What the probe should get, in words, per side and declared state (the label
+# "expected" on homelab_exposure_probe_detail; alerts and the dashboard show it).
+EXPECTED = {
+    "internet": {
+        D_NONE: "not in public DNS (or 404)",
+        D_APP: "the app itself (or 404, or a Cloudflare firewall block)",
+        D_AUTHELIA: "Authelia login (or a Cloudflare firewall block)",
+        D_ACCESS_APP: "Cloudflare Access login (or a Cloudflare firewall block)",
+        D_ACCESS_AUTHELIA: "Cloudflare Access login (or a Cloudflare firewall block)",
+    },
+    "home": {
+        D_NONE: "404 (no route)",
+        D_APP: "the app itself (or 404)",
+        D_AUTHELIA: "Authelia login",
+    },
+}
+
 # Observed answers each declared state allows. A 404 counts as "not reachable"
 # and as "reached an app that has nothing at this path": Traefik's and Go's 404
 # look the same. A Cloudflare firewall block counts for any published state
@@ -456,8 +473,10 @@ def render(targets, started, duration, errors):
     metric("homelab_exposure_certificate_ok", "0 if the certificate served for the host failed verification.",
            per_side("cert_ok"))
     metric("homelab_exposure_http_status", "HTTP status of the probe (0: no response).", per_side("status"))
-    metric("homelab_exposure_probe_detail", "What the probe saw, in words.",
-           [(labels(target=t["host"] + t["path"], host=t["host"], path=t["path"], side=s, detail=t["detail"][s]), 1)
+    metric("homelab_exposure_probe_detail",
+           "What the probe got (detail) and what the config expects it to get (expected), in words.",
+           [(labels(target=t["host"] + t["path"], host=t["host"], path=t["path"], side=s, detail=t["detail"][s],
+                    expected=EXPECTED[s].get(t["declared"][s], "?") + ", valid certificate"), 1)
             for t in targets for s in ("internet", "home")])
     metric("homelab_exposure_targets", "Host+path combinations found.", [("", len(targets))])
     metric("homelab_exposure_last_run_timestamp_seconds", "When the last pass finished.", [("", f"{started + duration:.0f}")])

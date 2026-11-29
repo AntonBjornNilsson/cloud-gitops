@@ -432,27 +432,37 @@ spec:
       rules:
         - alert: ExposureUnexpectedPublic
           # Reached Authelia or the app itself from the internet, on a host+path
-          # whose config does not leave it open on purpose (Access bypass)
+          # whose config does not leave it open on purpose (Access bypass).
+          # The join adds the probe's answer (detail) and what the config expects;
+          # max by (...) keeps it to one series per side while two pods overlap.
           expr: |
-            (homelab_exposure_observed{side="internet"} > 0 <= 2)
-            unless on (target) (homelab_exposure_declared{side="internet"} > 0 <= 2)
+            max by (target, side) (
+              (homelab_exposure_observed{side="internet"} > 0 <= 2)
+              unless on (target) (homelab_exposure_declared{side="internet"} > 0 <= 2)
+            )
+            * on (target, side) group_left (detail, expected)
+              max by (target, side, detail, expected) (homelab_exposure_probe_detail)
           for: 15m
           labels:
             severity: critical
           annotations:
             summary: "{{ $labels.target }} answers from the internet without Cloudflare Access"
-            description: "An anonymous request from the internet got past Cloudflare Access (or there is none), but the config has Access in front of it or does not publish it at all. Check public DNS records, the cfgate Access application and the Ingress entrypoints."
+            description: "Internet test got: {{ $labels.detail }}. Config expects: {{ $labels.expected }}. Check public DNS records, the cfgate Access application and the Ingress entrypoints (Grafana: Exposure Map)."
         - alert: ExposureMismatch
           expr: |
-            homelab_exposure_mismatch == 1
-            unless on (target, side) ((homelab_exposure_observed{side="internet"} > 0 <= 2)
-              unless on (target) (homelab_exposure_declared{side="internet"} > 0 <= 2))
+            max by (target, side) (
+              homelab_exposure_mismatch == 1
+              unless on (target, side) ((homelab_exposure_observed{side="internet"} > 0 <= 2)
+                unless on (target) (homelab_exposure_declared{side="internet"} > 0 <= 2))
+            )
+            * on (target, side) group_left (detail, expected)
+              max by (target, side, detail, expected) (homelab_exposure_probe_detail)
           for: 30m
           labels:
             severity: warning
           annotations:
-            summary: "{{ $labels.target }} ({{ $labels.side }}) answers differently from its config"
-            description: "The probe's answer is not one the declared gates allow, or the certificate is invalid. What it saw: homelab_exposure_probe_detail{target=\"{{ $labels.target }}\", side=\"{{ $labels.side }}\"} (Exposure Map dashboard)."
+            summary: "{{ $labels.target }} fails its {{ $labels.side }} check: {{ $labels.detail }}"
+            description: "{{ $labels.side }} test of {{ $labels.target }} got: {{ $labels.detail }}. Config expects: {{ $labels.expected }}. (internet = through public DNS and Cloudflare; home = straight to Traefik, as from the LAN and Tailscale.) Grafana: Exposure Map, Failing checks."
         - alert: ExposureMapStale
           expr: |
             time() - homelab_exposure_last_run_timestamp_seconds > 1800

@@ -131,12 +131,16 @@ local scrapeLabels = {
     + pos(x, y, w, h),
 
   // Table of label sets from one instant query.
-  labelTable(title, expr, x, y, w, h, rename={}, exclude={}, overrides=[], desc='', sortBy=null)::
+  labelTable(title, expr, x, y, w, h, rename={}, exclude={}, overrides=[], desc='', sortBy=null, order={})::
     table.new(title)
     + (if desc != '' then table.panelOptions.withDescription(desc) else {})
     + table.queryOptions.withTargets([instant(expr)])
     + table.queryOptions.withTransformations([
-      { id: 'organize', options: { excludeByName: scrapeLabels + exclude, renameByName: rename } },
+      {
+        id: 'organize',
+        options: { excludeByName: scrapeLabels + exclude, renameByName: rename }
+                 + (if order != {} then { indexByName: order } else {}),
+      },
     ])
     + table.standardOptions.withNoValue('-')
     + table.standardOptions.withOverrides(overrides)

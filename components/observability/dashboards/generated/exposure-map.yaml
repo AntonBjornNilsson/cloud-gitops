@@ -230,7 +230,7 @@ spec:
                 "type": "datasource",
                 "uid": "-- Mixed --"
              },
-             "description": "Probe answers the config does not allow, or invalid certificates. Details in the table below.",
+             "description": "Host+path and side where the test got an answer the config does not allow, or an invalid certificate. Each one is listed in the Failing checks table below.",
              "fieldConfig": {
                 "defaults": {
                    "color": {
@@ -273,7 +273,7 @@ spec:
                    "legendFormat": ""
                 }
              ],
-             "title": "Mismatches",
+             "title": "Failing checks",
              "type": "stat"
           },
           {
@@ -342,6 +342,147 @@ spec:
                 "y": 5
              },
              "id": 8,
+             "title": "Failing checks",
+             "type": "row"
+          },
+          {
+             "datasource": {
+                "type": "datasource",
+                "uid": "-- Mixed --"
+             },
+             "description": "Each host+path and side whose last test got an answer the config does not allow, or an invalid certificate. Side internet: request through public DNS and Cloudflare; home: straight to Traefik (LAN and Tailscale).",
+             "fieldConfig": {
+                "defaults": {
+                   "noValue": "None: every check passes"
+                },
+                "overrides": [
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Host"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 230
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Path"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 150
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Side"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.width",
+                            "value": 90
+                         }
+                      ]
+                   },
+                   {
+                      "matcher": {
+                         "id": "byName",
+                         "options": "Test got"
+                      },
+                      "properties": [
+                         {
+                            "id": "custom.cellOptions",
+                            "value": {
+                               "type": "color-text"
+                            }
+                         },
+                         {
+                            "id": "color",
+                            "value": {
+                               "fixedColor": "red",
+                               "mode": "fixed"
+                            }
+                         }
+                      ]
+                   }
+                ]
+             },
+             "gridPos": {
+                "h": 6,
+                "w": 24,
+                "x": 0,
+                "y": 6
+             },
+             "id": 9,
+             "pluginVersion": "v11.0.0",
+             "targets": [
+                {
+                   "datasource": {
+                      "type": "prometheus",
+                      "uid": "VictoriaMetrics"
+                   },
+                   "expr": "max by (host, path, side, expected, detail) (homelab_exposure_probe_detail) and on (host, path, side) (homelab_exposure_mismatch == 1)",
+                   "format": "table",
+                   "instant": true,
+                   "refId": "A"
+                }
+             ],
+             "title": "Failing checks",
+             "transformations": [
+                {
+                   "id": "organize",
+                   "options": {
+                      "excludeByName": {
+                         "Time": true,
+                         "Value": true,
+                         "__name__": true,
+                         "cluster": true,
+                         "container": true,
+                         "endpoint": true,
+                         "instance": true,
+                         "job": true,
+                         "namespace": true,
+                         "pod": true,
+                         "prometheus": true,
+                         "service": true,
+                         "url": true
+                      },
+                      "indexByName": {
+                         "detail": 4,
+                         "expected": 3,
+                         "host": 0,
+                         "path": 1,
+                         "side": 2
+                      },
+                      "renameByName": {
+                         "detail": "Test got",
+                         "expected": "Config expects",
+                         "host": "Host",
+                         "path": "Path",
+                         "side": "Side"
+                      }
+                   }
+                }
+             ],
+             "type": "table"
+          },
+          {
+             "collapsed": false,
+             "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 12
+             },
+             "id": 10,
              "title": "Map",
              "type": "row"
           },
@@ -350,7 +491,7 @@ spec:
                 "type": "datasource",
                 "uid": "-- Mixed --"
              },
-             "description": "Internet and Home / Tailscale: the gates the config puts in front (Ingress entrypoints and middlewares, cfgate route and Access application). The test columns: what a request without cookies got on that side. Authelia groups: who its access_control rules let in.",
+             "description": "Internet and Home / Tailscale: the gates the config puts in front (Ingress entrypoints and middlewares, cfgate route and Access application). The test columns: what a request without cookies got on that side; red with ✗ = that check fails (see Failing checks). Authelia groups: who its access_control rules let in.",
              "fieldConfig": {
                 "defaults": {
                    "noValue": "-"
@@ -441,7 +582,7 @@ spec:
                       "properties": [
                          {
                             "id": "custom.width",
-                            "value": 170
+                            "value": 190
                          },
                          {
                             "id": "custom.cellOptions",
@@ -469,6 +610,41 @@ spec:
                                         "index": 2,
                                         "text": "App answered"
                                      },
+                                     "100": {
+                                        "color": "red",
+                                        "index": 11,
+                                        "text": "✗ Not in public DNS"
+                                     },
+                                     "101": {
+                                        "color": "red",
+                                        "index": 12,
+                                        "text": "✗ App answered"
+                                     },
+                                     "102": {
+                                        "color": "red",
+                                        "index": 13,
+                                        "text": "✗ Authelia login"
+                                     },
+                                     "103": {
+                                        "color": "red",
+                                        "index": 14,
+                                        "text": "✗ Cloudflare Access login"
+                                     },
+                                     "105": {
+                                        "color": "red",
+                                        "index": 15,
+                                        "text": "✗ Cloudflare firewall"
+                                     },
+                                     "106": {
+                                        "color": "red",
+                                        "index": 16,
+                                        "text": "✗ 404"
+                                     },
+                                     "107": {
+                                        "color": "red",
+                                        "index": 17,
+                                        "text": "✗ Unavailable (5xx)"
+                                     },
                                      "2": {
                                         "color": "green",
                                         "index": 3,
@@ -493,6 +669,11 @@ spec:
                                         "color": "red",
                                         "index": 7,
                                         "text": "Unavailable (5xx)"
+                                     },
+                                     "99": {
+                                        "color": "red",
+                                        "index": 10,
+                                        "text": "✗ Error"
                                      }
                                   },
                                   "type": "value"
@@ -562,7 +743,7 @@ spec:
                       "properties": [
                          {
                             "id": "custom.width",
-                            "value": 140
+                            "value": 160
                          },
                          {
                             "id": "custom.cellOptions",
@@ -590,6 +771,41 @@ spec:
                                         "index": 2,
                                         "text": "App answered"
                                      },
+                                     "100": {
+                                        "color": "red",
+                                        "index": 11,
+                                        "text": "✗ Not in public DNS"
+                                     },
+                                     "101": {
+                                        "color": "red",
+                                        "index": 12,
+                                        "text": "✗ App answered"
+                                     },
+                                     "102": {
+                                        "color": "red",
+                                        "index": 13,
+                                        "text": "✗ Authelia login"
+                                     },
+                                     "103": {
+                                        "color": "red",
+                                        "index": 14,
+                                        "text": "✗ Cloudflare Access login"
+                                     },
+                                     "105": {
+                                        "color": "red",
+                                        "index": 15,
+                                        "text": "✗ Cloudflare firewall"
+                                     },
+                                     "106": {
+                                        "color": "red",
+                                        "index": 16,
+                                        "text": "✗ 404"
+                                     },
+                                     "107": {
+                                        "color": "red",
+                                        "index": 17,
+                                        "text": "✗ Unavailable (5xx)"
+                                     },
                                      "2": {
                                         "color": "green",
                                         "index": 3,
@@ -614,44 +830,11 @@ spec:
                                         "color": "red",
                                         "index": 7,
                                         "text": "Unavailable (5xx)"
-                                     }
-                                  },
-                                  "type": "value"
-                               }
-                            ]
-                         }
-                      ]
-                   },
-                   {
-                      "matcher": {
-                         "id": "byName",
-                         "options": "Check"
-                      },
-                      "properties": [
-                         {
-                            "id": "custom.width",
-                            "value": 90
-                         },
-                         {
-                            "id": "custom.cellOptions",
-                            "value": {
-                               "type": "color-background"
-                            }
-                         },
-                         {
-                            "id": "mappings",
-                            "value": [
-                               {
-                                  "options": {
-                                     "0": {
-                                        "color": "green",
-                                        "index": 0,
-                                        "text": "OK"
                                      },
-                                     "1": {
+                                     "99": {
                                         "color": "red",
-                                        "index": 1,
-                                        "text": "Mismatch"
+                                        "index": 10,
+                                        "text": "✗ Error"
                                      }
                                   },
                                   "type": "value"
@@ -666,9 +849,9 @@ spec:
                 "h": 24,
                 "w": 24,
                 "x": 0,
-                "y": 6
+                "y": 13
              },
-             "id": 9,
+             "id": 11,
              "options": {
                 "sortBy": [
                    {
@@ -704,7 +887,7 @@ spec:
                       "type": "prometheus",
                       "uid": "VictoriaMetrics"
                    },
-                   "expr": "max by (target) (homelab_exposure_observed{side=\"internet\"})",
+                   "expr": "max by (target) (homelab_exposure_observed{side=\"internet\"}) + 100 * max by (target) (homelab_exposure_mismatch{side=\"internet\"})",
                    "format": "table",
                    "instant": true,
                    "refId": "C"
@@ -724,20 +907,10 @@ spec:
                       "type": "prometheus",
                       "uid": "VictoriaMetrics"
                    },
-                   "expr": "max by (target) (homelab_exposure_observed{side=\"home\"})",
+                   "expr": "max by (target) (homelab_exposure_observed{side=\"home\"}) + 100 * max by (target) (homelab_exposure_mismatch{side=\"home\"})",
                    "format": "table",
                    "instant": true,
                    "refId": "E"
-                },
-                {
-                   "datasource": {
-                      "type": "prometheus",
-                      "uid": "VictoriaMetrics"
-                   },
-                   "expr": "max by (target) (homelab_exposure_mismatch)",
-                   "format": "table",
-                   "instant": true,
-                   "refId": "F"
                 }
              ],
              "title": "Hosts by place",
@@ -759,7 +932,6 @@ spec:
                          "Time 3": true,
                          "Time 4": true,
                          "Time 5": true,
-                         "Time 6": true,
                          "Value #A": true,
                          "__name__": true,
                          "cluster": true,
@@ -779,21 +951,19 @@ spec:
                          "Value #C": 3,
                          "Value #D": 4,
                          "Value #E": 5,
-                         "Value #F": 6,
-                         "access_policies": 8,
-                         "app_namespace": 9,
-                         "authelia_groups": 7,
+                         "access_policies": 7,
+                         "app_namespace": 8,
+                         "authelia_groups": 6,
                          "host": 0,
-                         "ingress": 10,
+                         "ingress": 9,
                          "path": 1,
-                         "route": 11
+                         "route": 10
                       },
                       "renameByName": {
                          "Value #B": "Internet",
                          "Value #C": "Internet test",
                          "Value #D": "Home / Tailscale",
                          "Value #E": "Home test",
-                         "Value #F": "Check",
                          "access_policies": "Access policies",
                          "app_namespace": "Namespace",
                          "authelia_groups": "Authelia groups",
@@ -862,9 +1032,9 @@ spec:
                 "h": 10,
                 "w": 24,
                 "x": 0,
-                "y": 30
+                "y": 37
              },
-             "id": 10,
+             "id": 12,
              "options": {
                 "sortBy": [
                    {
@@ -880,13 +1050,13 @@ spec:
                       "type": "prometheus",
                       "uid": "VictoriaMetrics"
                    },
-                   "expr": "max by (host, path, side, detail) (homelab_exposure_probe_detail) * on (host, path, side) group_left max by (host, path, side) (homelab_exposure_mismatch)",
+                   "expr": "max by (host, path, side, expected, detail) (homelab_exposure_probe_detail) * on (host, path, side) group_left max by (host, path, side) (homelab_exposure_mismatch)",
                    "format": "table",
                    "instant": true,
                    "refId": "A"
                 }
              ],
-             "title": "What the probes saw",
+             "title": "What every test got",
              "transformations": [
                 {
                    "id": "organize",
@@ -905,9 +1075,18 @@ spec:
                          "service": true,
                          "url": true
                       },
+                      "indexByName": {
+                         "Value": 5,
+                         "detail": 4,
+                         "expected": 3,
+                         "host": 0,
+                         "path": 1,
+                         "side": 2
+                      },
                       "renameByName": {
                          "Value": "Check",
-                         "detail": "Answer",
+                         "detail": "Test got",
+                         "expected": "Config expects",
                          "host": "Host",
                          "path": "Path",
                          "side": "Side"
@@ -923,9 +1102,9 @@ spec:
                 "h": 1,
                 "w": 24,
                 "x": 0,
-                "y": 40
+                "y": 47
              },
-             "id": 11,
+             "id": 13,
              "title": "History",
              "type": "row"
           },
@@ -990,9 +1169,9 @@ spec:
                 "h": 12,
                 "w": 12,
                 "x": 0,
-                "y": 41
+                "y": 48
              },
-             "id": 12,
+             "id": 14,
              "options": {
                 "rowHeight": 0.80000000000000004,
                 "showValue": "never"
@@ -1042,9 +1221,9 @@ spec:
                 "h": 12,
                 "w": 12,
                 "x": 12,
-                "y": 41
+                "y": 48
              },
-             "id": 13,
+             "id": 15,
              "options": {
                 "rowHeight": 0.80000000000000004,
                 "showValue": "never"
