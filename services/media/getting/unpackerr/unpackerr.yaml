@@ -98,10 +98,14 @@ spec:
               value: "1"
             # Web UI behind Authelia forward-auth: trust its user header. Only Traefik
             # can reach the port (CiliumNetworkPolicy), and Traefik overwrites the header.
+            # Header auth is honoured only from an upstream in UN_WEBSERVER_UPSTREAMS
+            # (Traefik's pod IP), else every request is 401.
             - name: UN_WEBSERVER_LISTEN_ADDR
               value: "0.0.0.0:5656"
             - name: UN_WEBSERVER_UI_PASSWORD
               value: "webauth:Remote-User"
+            - name: UN_WEBSERVER_UPSTREAMS
+              value: "${pod_cidr}"
             - name: UN_SONARR_0_URL
               value: "http://sonarr.sonarr.svc.cluster.local:8989"
             - name: UN_SONARR_0_API_KEY
