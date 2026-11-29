@@ -153,6 +153,21 @@ spec:
           enabled: true
           endpoint: http://vtsingle-traces.victoriametrics.svc.cluster.local:10428/insert/opentelemetry/v1/traces
 ---
+# Certificate for the dashboard: the Kyverno TLS mutation only covers Ingresses,
+# and an IngressRoute without tls gets Traefik's self-signed default certificate
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: traefik-dashboard-tls
+  namespace: traefik
+spec:
+  secretName: traefik-dashboard-tls
+  dnsNames:
+    - traefik.${domain}
+  issuerRef:
+    kind: ClusterIssuer
+    name: cloudflare-wildcard-issuer
+---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -162,8 +177,10 @@ spec:
   # HTTPS only: on "web" this route would win over the entrypoint redirect
   entryPoints:
     - websecure
+  # Only the main domain: Authelia's access rules (deny by default) cover no host
+  # on the auth domain, so a dashboard there answered 403 to everyone
   routes:
-    - match: (Host(`traefik.${domain}`) || Host(`traefik.${auth_domain}`)) && (PathPrefix(`/dashboard`) || PathPrefix(`/api`))
+    - match: Host(`traefik.${domain}`) && (PathPrefix(`/dashboard`) || PathPrefix(`/api`))
       kind: Rule
       middlewares:
         - name: authelia-forward-auth
@@ -171,3 +188,5 @@ spec:
       services:
         - name: api@internal
           kind: TraefikService
+  tls:
+    secretName: traefik-dashboard-tls
