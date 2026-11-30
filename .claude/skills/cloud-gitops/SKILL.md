@@ -35,7 +35,7 @@ read `.agents/skills/cloud-gitops-architecture/SKILL.md`. This file is the quick
    | `observability-substitutions` (`flux-substitutions/observability.yaml`) | Grafana OIDC (`victoriametrics_*`), `ntfy_*`, `grafana_admin_*`, `homeassistant_token` |
    | `storage-substitutions` (`flux-substitutions/storage.yaml`) | `nas_host`, `nas_client_network`, `truenas_api_key` |
    | `claude-agent-substitutions` (`flux-substitutions/claude-agent.yaml`) | GitHub App, `ghcr_repo`, Claude token |
-   | `ci-substitutions` (`flux-substitutions/ci.yaml`) | ARC runners' GitHub App (`arc_*`), read only by `system-github-runners-config` |
+   | `ci-substitutions` (`flux-substitutions/ci.yaml`) | ARC runners' GitHub App (`arc_*`), read only by `system-github-runners-config`; per-repository scale sets are Kustomizations in the secrets repo's `github-runners/repos.yaml` (`runners.py`) |
    | `media-substitutions` (`flux-substitutions/media.yaml`) | `pia_*`, *arr API keys, dispatcharr, jellyfin, tracearr |
    | `apps-substitutions` (`flux-substitutions/apps.yaml`) | headlamp, open-webui, homepage, weather, vaultwarden, unifi |
    | `cloudflare-substitutions` (`cloudflare/`) | `cloudflare_*` |
