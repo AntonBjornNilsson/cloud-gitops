@@ -8,9 +8,19 @@ permissions:
   contents: read
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    # The homelab cluster's runners (components/ci/github-runners). Fork pull requests
+    # need a maintainer's approval before anything runs.
+    runs-on: homelab
     steps:
       - uses: actions/checkout@v7
+      - name: Install kubectl
+        run: |
+          v=$(curl -fsSL https://dl.k8s.io/release/stable.txt)
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/kubectl" "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl"
+          echo "$(curl -fsSL "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl.sha256")  $RUNNER_TEMP/bin/kubectl" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/kubectl"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Build components and services
         run: |
           kubectl kustomize components > /dev/null
