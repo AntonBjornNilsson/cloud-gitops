@@ -34,8 +34,14 @@ PROXIES = {
 OWN_PROJECT = "homelab"
 PUSH_ROBOT = "push"
 
-# Weekly GC frees the blobs of expired proxy-cache artifacts (Harbor drops cached
-# artifacts not pulled for 7 days) and of deleted own images. Harbor cron has seconds.
+# Retention (Saturday 03:00) deletes artifacts; the weekly GC an hour later frees
+# their blobs. Proxy caches keep what was pulled in the last PROXY_KEEP_DAYS (every
+# pod start re-resolves its image through the cache, so running images stay);
+# own images keep the OWN_KEEP_LATEST most recently pushed per repository.
+# Harbor cron has seconds.
+RETENTION_CRON = "0 0 3 * * 6"
+PROXY_KEEP_DAYS = 14
+OWN_KEEP_LATEST = 10
 GC_CRON = "0 0 4 * * 6"
 
 AUTH = "Basic " + base64.b64encode(f"admin:{ADMIN_PASSWORD}".encode()).decode()
@@ -124,6 +130,33 @@ def ensure_push_robot():
     call("PATCH", f"/robots/{robot_id}", {"secret": PUSH_ROBOT_SECRET})
 
 
+def ensure_retention(name, template, value):
+    project = call("GET", f"/projects/{name}")
+    want = {
+        "algorithm": "or",
+        "rules": [{
+            "disabled": False, "action": "retain", "template": template,
+            "params": {template: value},
+            "tag_selectors": [{"kind": "doublestar", "decoration": "matches", "pattern": "**"}],
+            "scope_selectors": {"repository": [
+                {"kind": "doublestar", "decoration": "repoMatches", "pattern": "**"}]},
+        }],
+        "trigger": {"kind": "Schedule", "settings": {"cron": RETENTION_CRON}},
+        "scope": {"level": "project", "ref": project["project_id"]},
+    }
+    rid = project.get("metadata", {}).get("retention_id")
+    if not rid:
+        call("POST", "/retentions", want)
+        print(f"retention {name}: created")
+        return
+    current = call("GET", f"/retentions/{rid}")
+    rule = (current.get("rules") or [{}])[0]
+    if (rule.get("template") != template or rule.get("params", {}).get(template) != value
+            or current.get("trigger", {}).get("settings", {}).get("cron") != RETENTION_CRON):
+        call("PUT", f"/retentions/{rid}", {**want, "id": int(rid)})
+        print(f"retention {name}: updated")
+
+
 def ensure_gc_schedule():
     want = {"schedule": {"type": "Custom", "cron": GC_CRON},
             "parameters": {"delete_untagged": True, "workers": 1}}
@@ -141,7 +174,9 @@ def main():
     call("PUT", "/configurations", {"self_registration": False})
     for name, spec in PROXIES.items():
         ensure_project(name, ensure_registry(name, spec))
+        ensure_retention(name, "nDaysSinceLastPull", PROXY_KEEP_DAYS)
     ensure_project(OWN_PROJECT)
+    ensure_retention(OWN_PROJECT, "latestPushedK", OWN_KEEP_LATEST)
     ensure_push_robot()
     ensure_gc_schedule()
     print("harbor-config: in sync")

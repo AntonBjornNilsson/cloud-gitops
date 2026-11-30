@@ -82,9 +82,11 @@ spec:
     persistence:
       enabled: true
       persistentVolumeClaim:
-        # Proxy cache + own images, on the default StorageClass (NAS)
+        # Proxy cache + own images, on the default StorageClass (NAS). Steady state is
+        # roughly the images pulled in the last 14 days plus 10 versions of each own
+        # image (retention + weekly GC in config/app/configure.py); see README.md
         registry:
-          size: 30Gi
+          size: 100Gi
         jobservice:
           jobLog:
             size: 1Gi

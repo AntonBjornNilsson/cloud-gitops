@@ -8,3 +8,7 @@ configMapGenerator:
     namespace: harbor
     files:
       - app/configure.py
+    options:
+      annotations:
+        # Python f-strings like f"robot${OWN_PROJECT}" are not Flux variables
+        kustomize.toolkit.fluxcd.io/substitute: disabled

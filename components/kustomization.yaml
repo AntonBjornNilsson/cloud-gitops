@@ -35,6 +35,6 @@ resources:
   - security/trivy-operator/system-trivy-operator.yaml
 
   # Storage
-  # - storage/harbor/system-harbor.yaml  # planned, see storage/harbor/README.md
+  - storage/harbor/system-harbor.yaml
   - storage/snapshot-controller/system-snapshot-controller.yaml
   - storage/truenas-csi/system-truenas-csi.yaml

@@ -41,9 +41,19 @@ spec:
             - port: "53"
               protocol: ANY
     # Upstream registries for the proxy cache projects (Docker Hub, GHCR, Quay,
-    # registry.k8s.io); their blob CDNs vary, so HTTPS to the world
-    - toEntities:
-        - world
+    # registry.k8s.io); their blob CDNs vary, so HTTPS to the public internet (the
+    # LAN and other private ranges cut out)
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 0.0.0.0/8
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/3
       toPorts:
         - ports:
             - port: "443"

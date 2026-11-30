@@ -16,7 +16,14 @@ spec:
     - name: system-cert-manager-config
   retryInterval: 1m0s
   timeout: 10m0s
-  wait: true
+  # Not wait: true, which would also wait for system-harbor-config (listed in this
+  # Kustomization, and depending on it): deadlock. Ready = the HelmRelease is Ready.
+  wait: false
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: harbor
+      namespace: harbor
   postBuild:
     substituteFrom:
       - kind: Secret
