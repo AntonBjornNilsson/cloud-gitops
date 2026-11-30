@@ -271,6 +271,24 @@ spec:
                   version: 2
                   key: "{{HOMEPAGE_VAR_TRUENAS_API_KEY}}"
                   enablePools: true
+            # No Homepage widget for Harbor: its exporter's metrics in VictoriaMetrics
+            - Harbor:
+                icon: harbor.png
+                description: Image registry and pull-through cache
+                href: https://harbor.${domain}
+                widget:
+                  type: prometheusmetric
+                  url: http://vmsingle-vm-k8s-stack.victoriametrics.svc.cluster.local:8428
+                  refreshInterval: 60000
+                  metrics:
+                    - label: Stored
+                      query: max(harbor_statistics_total_storage_consumption)
+                      format:
+                        type: bytes
+                    - label: Repositories
+                      query: max(harbor_statistics_total_repo_amount)
+                    - label: Healthy
+                      query: min(harbor_health)
         - Observability:
             - Cluster Health:
                 icon: victoriametrics.png
