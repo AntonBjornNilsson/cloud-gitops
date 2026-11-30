@@ -14,7 +14,14 @@ spec:
     - name: system-kyverno
   retryInterval: 1m0s
   timeout: 5m0s
-  wait: true
+  # Not wait: true, which would also wait for the config Kustomization it contains,
+  # and that one depends on this one. Ready = the controller (and its CRDs) is up.
+  wait: false
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: arc
+      namespace: arc-system
   postBuild:
     substituteFrom:
       - kind: Secret
