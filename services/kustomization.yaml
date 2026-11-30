@@ -27,7 +27,7 @@ resources:
   # Playing
   - media/playing/jellyfin
   - media/playing/tracearr
-  # - media/playing/stalkarr  # needs ghcr_owner, ghcr_pull_auth, stalkarr_secret, stalkarr_devices
+  # - media/playing/stalkarr  # needs stalkarr_secret, stalkarr_devices
 
   # Home Automation
   - home-automation/homeassistant

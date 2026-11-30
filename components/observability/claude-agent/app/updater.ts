@@ -26,24 +26,29 @@ async function k8s(path: string, init: RequestInit = {}): Promise<any> {
   return res.json();
 }
 
+const MANIFEST_TYPES = [
+  'application/vnd.oci.image.index.v1+json',
+  'application/vnd.docker.distribution.manifest.list.v2+json',
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+].join(', ');
+
 async function registryDigest(image: string): Promise<string> {
-  // ghcr.io/<owner>/<repo>/<name>:<tag> — public package, anonymous pull token
-  const m = image.match(/^ghcr\.io\/([^:@]+):([\w.-]+)$/);
+  // <registry host>/<repository>:<tag> on a registry that allows anonymous pulls (Harbor's public
+  // homelab project, GHCR public packages): follow the Bearer challenge for an anonymous token
+  const m = image.match(/^([^/]+\.[^/]+)\/([^:@]+):([\w.-]+)$/);
   if (!m) throw new Error(`unsupported image reference ${image}`);
-  const [, repo, tag] = m;
-  const tok = await (await fetch(`https://ghcr.io/token?scope=repository:${repo}:pull&service=ghcr.io`)).json() as { token: string };
-  const res = await fetch(`https://ghcr.io/v2/${repo}/manifests/${tag}`, {
-    method: 'HEAD',
-    headers: {
-      Authorization: `Bearer ${tok.token}`,
-      Accept: [
-        'application/vnd.oci.image.index.v1+json',
-        'application/vnd.docker.distribution.manifest.list.v2+json',
-        'application/vnd.oci.image.manifest.v1+json',
-        'application/vnd.docker.distribution.manifest.v2+json',
-      ].join(', '),
-    },
-  });
+  const [, host, repo, tag] = m;
+  const url = `https://${host}/v2/${repo}/manifests/${tag}`;
+  let res = await fetch(url, { method: 'HEAD', headers: { Accept: MANIFEST_TYPES } });
+  if (res.status === 401) {
+    const challenge = res.headers.get('www-authenticate') ?? '';
+    const params = Object.fromEntries([...challenge.matchAll(/(\w+)="([^"]*)"/g)].map((x) => [x[1], x[2]]));
+    if (!params.realm) throw new Error(`registry 401 without a Bearer challenge`);
+    const q = new URLSearchParams({ service: params.service ?? '', scope: params.scope ?? `repository:${repo}:pull` });
+    const tok = await (await fetch(`${params.realm}?${q}`)).json() as { token?: string; access_token?: string };
+    res = await fetch(url, { method: 'HEAD', headers: { Accept: MANIFEST_TYPES, Authorization: `Bearer ${tok.token ?? tok.access_token}` } });
+  }
   const digest = res.headers.get('docker-content-digest');
   if (!res.ok || !digest) throw new Error(`registry HEAD ${res.status}`);
   return digest;

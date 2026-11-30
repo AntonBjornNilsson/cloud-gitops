@@ -6,17 +6,6 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
 ---
-# The image repository is private.
-# ghcr_pull_auth = base64("<github user>:<PAT with read:packages>")
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ghcr-pull
-  namespace: stalkarr
-type: kubernetes.io/dockerconfigjson
-stringData:
-  .dockerconfigjson: '{"auths":{"ghcr.io":{"auth":"${ghcr_pull_auth}"}}}'
----
 # stalkarr_devices is a JSON list of the MAG boxes allowed on the portal, e.g.
 # [{"mac":"00:1A:79:..","name":"Living room"},{"mac":"..","name":"Kids","groups":["Kids"]}]
 apiVersion: v1
@@ -60,8 +49,6 @@ spec:
       labels:
         app: stalkarr
     spec:
-      imagePullSecrets:
-        - name: ghcr-pull
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -69,7 +56,9 @@ spec:
         fsGroup: 1000
       containers:
         - name: stalkarr
-          image: ghcr.io/${ghcr_owner}/stalkarr:latest
+          # Built by the stalkarr repo's CI on the homelab runners (anonymous pull: the
+          # homelab project is public on the LAN-only Harbor)
+          image: harbor.${domain}/homelab/stalkarr:latest
           imagePullPolicy: Always
           envFrom:
             - secretRef:

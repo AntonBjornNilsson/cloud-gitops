@@ -95,7 +95,7 @@ spec:
               value: "80"
             - name: LIMIT_STOP_PERCENT
               value: "90"
-            # Restart onto a newly published :latest image once idle (checks GHCR every 15 min)
+            # Restart onto a newly published :latest image once idle (checks the registry every 15 min)
             - name: AUTO_UPDATE
               value: "true"
             # Lets Node's fetch trust the API server (the updater patches this Deployment)

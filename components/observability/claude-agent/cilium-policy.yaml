@@ -59,6 +59,17 @@ spec:
     # Intra-namespace
     - toEndpoints:
         - {}
+    # Harbor through Traefik, for that hostname only (updater: new :latest digests)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: traefik
+            app.kubernetes.io/name: traefik
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+          serverNames:
+            - harbor.${domain}
     # VictoriaMetrics cluster metrics access
     - toEndpoints:
         - matchLabels:
