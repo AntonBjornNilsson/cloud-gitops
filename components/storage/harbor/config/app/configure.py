@@ -118,7 +118,10 @@ def ensure_push_robot():
         print("robot: PUSH_ROBOT_SECRET not set, skipped")
         return
     full = f"robot${OWN_PROJECT}+{PUSH_ROBOT}"
-    robots = [r for r in call("GET", "/robots?page_size=100") or [] if r["name"] == full]
+    # Project robots are only listed with a project filter
+    pid = call("GET", f"/projects/{OWN_PROJECT}")["project_id"]
+    robots = [r for r in call("GET", f"/robots?page_size=100&q=Level%3Dproject%2CProjectID%3D{pid}") or []
+              if r["name"] == full]
     if robots:
         robot_id = robots[0]["id"]
     else:
