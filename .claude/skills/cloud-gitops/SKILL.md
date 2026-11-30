@@ -34,7 +34,7 @@ read `.agents/skills/cloud-gitops-architecture/SKILL.md`. This file is the quick
    | `network-substitutions` (`flux-substitutions/network.yaml`) | MetalLB pools, LoadBalancer IPs, `k8s_api_host`, `tailscale_*` |
    | `observability-substitutions` (`flux-substitutions/observability.yaml`) | Grafana OIDC (`victoriametrics_*`), `ntfy_*`, `grafana_admin_*`, `homeassistant_token` |
    | `storage-substitutions` (`flux-substitutions/storage.yaml`) | `nas_host`, `nas_client_network`, `truenas_api_key` |
-   | `claude-agent-substitutions` (`flux-substitutions/claude-agent.yaml`) | GitHub App, `ghcr_repo`, Claude token |
+   | `claude-agent-substitutions` (`flux-substitutions/claude-agent.yaml`) | GitHub App, Claude token (`ghcr_repo` unused since the image moved to Harbor) |
    | `ci-substitutions` (`flux-substitutions/ci.yaml`) | ARC runners' GitHub App (`arc_*`), read only by `system-github-runners-config`; per-repository scale sets are Kustomizations in the secrets repo's `github-runners/repos.yaml` (`runners.py`) |
    | `media-substitutions` (`flux-substitutions/media.yaml`) | `pia_*`, *arr API keys, dispatcharr, jellyfin, tracearr |
    | `apps-substitutions` (`flux-substitutions/apps.yaml`) | headlamp, open-webui, homepage, weather, vaultwarden, unifi |
