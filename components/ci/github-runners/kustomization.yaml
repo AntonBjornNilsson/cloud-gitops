@@ -3,5 +3,4 @@ kind: Kustomization
 resources:
   - controller.yaml
   - cilium-policy.yaml
-  # Enable once the ci-substitutions Secret exists in the secrets repo (README.md)
-  # - system-github-runners-config.yaml
+  - system-github-runners-config.yaml
