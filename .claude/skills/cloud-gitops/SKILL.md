@@ -293,6 +293,21 @@ quantile_over_time(0.95, rate(container_cpu_usage_seconds_total{namespace="<ns>"
   konnectivity-agent).
 - After an OOMKill, raise the limit from the data above; don't remove it.
 
+## Container registry (Harbor) and CI
+
+- **Harbor** (`components/storage/harbor/`, `harbor.${domain}`, LAN only, its own login): proxy cache for
+  docker.io, ghcr.io, quay.io and registry.k8s.io, plus our own images in the public `homelab` project. The
+  `registry-mirror` DaemonSet points every node's containerd at those proxy projects with the upstream as
+  fallback, so image names never change. Projects, robot, retention and GC are code (`config/app/configure.py`,
+  CronJob every 30 min). Details and checks: its README.
+- **CI runs only on the cluster's runners and publishes only to Harbor** (user rule): every workflow uses
+  `runs-on: homelab` (`components/ci/github-runners/`, one scale set per repository, list generated in the
+  secrets repo by `github-runners/runners.py`), images go to `$HARBOR_REGISTRY/homelab/<image>` with
+  registry build cache there. Never GHCR, GitHub Packages, release assets or the GitHub Actions cache; flag
+  any workflow that does. Own images in manifests: `harbor.${domain}/homelab/<image>:<tag>`.
+- Runners have no docker daemon (rootless BuildKit sidecar): see the runners README for testing and scanning
+  images without `docker run`.
+
 ## Storage & backups (TrueNAS NAS)
 
 All storage is on the TrueNAS NAS (pool `tank`, a stripe of two HDDs: **no redundancy**). There is **no offsite

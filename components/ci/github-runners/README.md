@@ -88,34 +88,47 @@ needs admin rights on the repository.
 
 ## Using it in a workflow
 
+Every repository's CI runs here (`runs-on: homelab`), and images and artifacts go to Harbor,
+never to GHCR or GitHub (no Packages, no GitHub Actions cache: use registry cache in Harbor).
+Each runner gets `$HARBOR_REGISTRY` (the Harbor host) and the `robot$homelab+push` login from
+the cluster, so workflows carry no registry host name or credentials:
+
 ```yaml
 jobs:
   image:
     runs-on: homelab
     permissions:
       contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v5
+      - id: reg
+        run: echo "image=$HARBOR_REGISTRY/homelab/<image>" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
         with:
           driver: remote
           endpoint: tcp://127.0.0.1:1234
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
+          platforms: linux/amd64
           push: true
-          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          tags: ${{ steps.reg.outputs.image }}:latest
+          cache-from: type=registry,ref=${{ steps.reg.outputs.image }}:buildcache
+          cache-to: type=registry,ref=${{ steps.reg.outputs.image }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 ```
 
 `docker buildx build` and `docker build` also work directly (a job-start hook selects
-the BuildKit builder). There is no docker daemon: `docker run`, job `container:` and
-`services:` don't work, and images can't be `--load`ed; push them instead.
+the BuildKit builder and installs the Harbor login). There is no docker daemon: `docker run`,
+job `container:` and `services:` don't work, and images can't be `--load`ed. To test or scan a
+built image, export it (`outputs: type=oci,dest=...,tar=false`), scan the directory
+(`oci-dir:`), and run a smoke test as a BuildKit step on top of it
+(`--build-context app=oci-layout://<dir>:<tag>`); the stalkarr repository does both.
+No multi-arch builds: QEMU needs a privileged container.
 
-Registry credentials stay in GitHub (Actions secrets), never in the cluster. When Harbor
-(`components/storage/harbor`) is enabled, uncomment the Traefik rule in
-`config/cilium-policy.yaml` (and allow `arc-runners` in Traefik's policy) to push to it.
+Runner egress reaches Harbor (Traefik on 8443, only for the Harbor hostname by TLS SNI) and the
+public internet on 80/443.
+
+## Public repositories
+
+Not added by default (fork pull requests would run their code here). `runners.py repos --public
+<name>` adds one; first set the repository to require approval for **all** external contributors'
+workflow runs (Settings → Actions → General, or the `fork-pr-contributor-approval` API).

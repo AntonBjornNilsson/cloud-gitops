@@ -1,0 +1,20 @@
+---
+# Harbor (storage/harbor): core, registry, jobservice and the exporter (projects,
+# quotas, pulls) all serve Prometheus metrics on 8001.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: harbor
+  namespace: victoriametrics
+spec:
+  namespaceSelector:
+    matchNames:
+      - harbor
+  selector:
+    matchExpressions:
+      - key: component
+        operator: In
+        values: [core, registry, jobservice, exporter]
+  podMetricsEndpoints:
+    - portNumber: 8001
+      path: /metrics

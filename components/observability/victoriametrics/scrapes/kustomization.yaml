@@ -9,6 +9,7 @@ resources:
   - exposure-map.yaml
   - flux.yaml
   - grafana.yaml
+  - harbor.yaml
   - homeassistant.yaml
   - jellyfin.yaml
   - kepler.yaml
