@@ -25,7 +25,8 @@ PUSH_ROBOT_SECRET = os.environ.get("PUSH_ROBOT_SECRET", "")
 PROXIES = {
     "dockerhub": {"type": "docker-hub", "url": "https://hub.docker.com"},
     "ghcr": {"type": "github-ghcr", "url": "https://ghcr.io"},
-    "quay": {"type": "quay", "url": "https://quay.io"},
+    # Harbor's "quay" adapter can't back a proxy cache project; the generic one can
+    "quay": {"type": "docker-registry", "url": "https://quay.io"},
     "k8s": {"type": "docker-registry", "url": "https://registry.k8s.io"},
 }
 
@@ -81,6 +82,11 @@ def ensure_registry(name, spec):
         want["credential"] = {"type": "basic", "access_key": DOCKERHUB_USER,
                               "access_secret": DOCKERHUB_TOKEN}
     existing = [r for r in call("GET", f"/registries?q=name%3D{name}") or [] if r["name"] == name]
+    if existing and existing[0]["type"] != spec["type"]:
+        # The type can't be changed in place; Harbor refuses this while a project uses it
+        call("DELETE", f"/registries/{existing[0]['id']}")
+        print(f"registry {name}: deleted (type {existing[0]['type']} -> {spec['type']})")
+        existing = []
     if not existing:
         call("POST", "/registries", want)
         print(f"registry {name}: created")
