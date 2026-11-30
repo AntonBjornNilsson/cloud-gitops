@@ -40,13 +40,15 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
-    # Harbor (components/storage/harbor), once enabled: push through Traefik.
-    # Add arc-runners to Traefik's ingress policy on 8443 at the same time.
-    # - toEndpoints:
-    #     - matchLabels:
-    #         io.kubernetes.pod.namespace: traefik
-    #         app.kubernetes.io/name: traefik
-    #   toPorts:
-    #     - ports:
-    #         - port: "8443"
-    #           protocol: TCP
+    # Harbor (storage/harbor) through Traefik, for that hostname only (TLS SNI):
+    # the other LAN-only apps behind Traefik stay unreachable
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: traefik
+            app.kubernetes.io/name: traefik
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+          serverNames:
+            - harbor.${domain}

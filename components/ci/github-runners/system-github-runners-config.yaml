@@ -1,5 +1,5 @@
-# Separate Kustomization: the runner scale set needs the GitHub App credentials
-# from ci-substitutions, and the controller's CRDs (system-github-runners) first.
+# Separate Kustomization: the runners need the GitHub App credentials from
+# ci-substitutions and the Harbor push robot from storage-substitutions, and the controller's CRDs (system-github-runners) first.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -23,3 +23,6 @@ spec:
         name: flux-substitutions
       - kind: Secret
         name: ci-substitutions
+      # harbor_push_robot_secret
+      - kind: Secret
+        name: storage-substitutions

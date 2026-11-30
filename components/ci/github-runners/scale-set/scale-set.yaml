@@ -141,6 +141,9 @@ spec:
           - name: runner
             image: ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
             command: ["/home/runner/run.sh"]
+            envFrom:
+              - configMapRef:
+                  name: runner-env
             env:
               - name: BUILDKIT_HOST
                 value: tcp://127.0.0.1:1234
@@ -167,6 +170,9 @@ spec:
               - name: hooks
                 mountPath: /home/runner/hooks
                 readOnly: true
+              - name: harbor-push
+                mountPath: /run/harbor-push
+                readOnly: true
         volumes:
           - name: buildkit
             emptyDir:
@@ -175,3 +181,6 @@ spec:
             configMap:
               name: runner-hooks
               defaultMode: 0555
+          - name: harbor-push
+            secret:
+              secretName: harbor-push

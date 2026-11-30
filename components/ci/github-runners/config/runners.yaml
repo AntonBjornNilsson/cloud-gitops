@@ -19,8 +19,31 @@ data:
   github_app_installation_id: "${arc_github_app_installation_id_b64}"
   github_app_private_key: "${arc_github_app_private_key_b64}"
 ---
-# Runs at the start of every job: makes `docker buildx build` use this pod's
-# BuildKit without a setup step (there is no docker daemon).
+# Push login for Harbor's homelab project (robot account managed by
+# storage/harbor/config/app/configure.py). Registry credentials live here, never in
+# GitHub: the job-start hook copies this into the runner's ~/.docker.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: harbor-push
+  namespace: arc-runners
+type: Opaque
+stringData:
+  config.json: |
+    {"auths": {"harbor.${domain}": {"username": "robot$homelab+push", "password": "${harbor_push_robot_secret}"}}}
+---
+# Environment for every runner: workflows (some in public repositories) use
+# $HARBOR_REGISTRY instead of naming the host
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runner-env
+  namespace: arc-runners
+data:
+  HARBOR_REGISTRY: harbor.${domain}
+---
+# Runs at the start of every job: Harbor login, and makes `docker buildx build`
+# use this pod's BuildKit without a setup step (there is no docker daemon).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -29,6 +52,7 @@ metadata:
 data:
   job-started.sh: |
     #!/bin/sh
+    mkdir -p "$HOME/.docker" && cp /run/harbor-push/config.json "$HOME/.docker/config.json"
     docker buildx create --name homelab --driver remote --use tcp://127.0.0.1:1234 >/dev/null 2>&1 || true
 ---
 # CI never preempts homelab workloads and is the first to go under node pressure
