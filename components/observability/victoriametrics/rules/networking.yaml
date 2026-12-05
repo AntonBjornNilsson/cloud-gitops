@@ -401,8 +401,16 @@ spec:
     # Upstream calls these metrics unstable: re-check the names after operator bumps.
     - name: tailscale
       rules:
+        - alert: TailscaleTailnetPathDown
+          expr: probe_success{probe_group="tailnet"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Home services are unreachable over Tailscale"
+            description: "The probe through the tailnet (egress proxy tailnet-probe -> subnet router home-lan -> Traefik's LoadBalancer IP) has failed for 10 minutes: tailnet devices most likely can't open any home site. Check `tailscale status` in both ts-* pods (namespace tailscale). If the subnet router gets ICMP host unreachable from its own node, pod traffic to LoadBalancer IPs is not being translated: Cilium needs socketLB.hostNamespaceOnly (cilium-dbg status --verbose: Socket LB Coverage Hostns-only)."
         - alert: TailscaleSubnetRouterMetricsMissing
-          expr: absent_over_time(tailscaled_advertised_routes[15m])
+          expr: absent_over_time(tailscaled_advertised_routes{ts_proxy_type="connector"}[15m])
           labels:
             severity: warning
           annotations:

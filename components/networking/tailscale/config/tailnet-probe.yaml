@@ -1,0 +1,84 @@
+# Synthetic tailnet client for the "home over Tailscale" probe: an egress proxy
+# that forwards what the blackbox exporter sends it to Traefik's LoadBalancer IP
+# through the tailnet and the home-lan subnet router, the same path a phone on
+# the tailnet takes. The probe is the VMProbe "tailnet" (victoriametrics/
+# blackbox-exporter.yaml), the alert TailscaleTailnetPathDown (rules/networking.yaml).
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: tailnet-probe
+spec:
+  tailscale:
+    # Route the LoadBalancer IP through the subnet router instead of the pod network
+    acceptRoutes: true
+  # No metrics: an egress proxy forwards everything that reaches its pod IP to
+  # the target, so a scrape would land on Traefik. The probe covers it.
+  statefulSet:
+    pod:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      # Same unprivileged setup as ProxyClass "resources" (connector.yaml)
+      tailscaleContainer:
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            add:
+              - NET_ADMIN
+        resources:
+          requests:
+            cpu: 5m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+      tailscaleInitContainer:
+        resources:
+          requests:
+            cpu: 1m
+            memory: 8Mi
+          limits:
+            cpu: 100m
+            memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tailnet-probe
+  namespace: tailscale
+  labels:
+    tailscale.com/proxy-class: tailnet-probe
+  annotations:
+    tailscale.com/tailnet-ip: "${traefik_lb_ip}"
+    # The operator points externalName at its proxy; create only, so Flux
+    # doesn't reset it to the placeholder on every reconcile. Changes to this
+    # Service need it deleted once (Flux then recreates it).
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: https
+      port: 443
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tailnet-probe
+  namespace: tailscale
+spec:
+  endpointSelector:
+    matchLabels:
+      tailscale.com/parent-resource: tailnet-probe
+      tailscale.com/parent-resource-type: svc
+  ingress:
+    # The blackbox exporter's probe requests
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: victoriametrics
+            app.kubernetes.io/name: prometheus-blackbox-exporter
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

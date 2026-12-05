@@ -234,7 +234,7 @@ Pod and its controller. Current exceptions:
 - Node infrastructure created by operators or CSI drivers (Cilium/kube-system, truenas-csi, MetalLB): whole namespace.
   The TrueNAS CSI node plugin is privileged with hostNetwork and host paths.
 - gluetun VPN sidecars (dispatcharr-web, prowlarr, qbittorrent): root with NET_ADMIN; the rest of the pod runs as 1000.
-- Tailscale proxies (`ts-*`): tailscaled runs unprivileged with NET_ADMIN (ProxyClass `resources`) on the node's
+- Tailscale proxies (`ts-*`): tailscaled runs unprivileged with NET_ADMIN (ProxyClasses `resources` and `tailnet-probe`) on the node's
   `/dev/net/tun`, which the Kyverno mutate policy `tailscale-proxy-tun` mounts (ProxyClass can't add volumes). The
   operator's `sysctler` init container stays privileged: it sets ip_forward and a Connector always gets it.
 - Root kept, but `allowPrivilegeEscalation: false` + RuntimeDefault seccomp: Home Assistant (s6, runtime pip installs),
@@ -268,6 +268,9 @@ Every workload has a CiliumNetworkPolicy. Pattern: ingress from `traefik` namesp
 `fromEntities: [host, remote-node, health]` for probes, `fromEndpoints: [{}]` intra-ns;
 egress to kube-dns port 53, explicit peer namespaces, `toEntities: [world]` only if needed.
 When two apps talk, update **both** sides' policies. Dropped traffic -> check Hubble.
+Pods get per-packet Service/LoadBalancer IP translation (Cilium `socketLB.hostNamespaceOnly: true`): pods that
+forward traffic they did not open (the Tailscale subnet router) need it, since socket-level translation never sees
+their packets. The `tailnet` blackbox probe (alert `TailscaleTailnetPathDown`) checks home over the tailnet end to end.
 
 ## Resources (requests and limits)
 

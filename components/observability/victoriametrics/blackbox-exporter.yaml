@@ -79,6 +79,22 @@ spec:
             follow_redirects: true
             fail_if_not_ssl: true
             preferred_ip_protocol: ip4
+        # Authelia's health endpoint at Traefik, reached through the tailnet
+        # (VMProbe "tailnet"): the target URL is the egress proxy, so the
+        # host is set by hand for SNI, certificate check and routing.
+        http_tailnet:
+          prober: http
+          timeout: 10s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            valid_status_codes: [200]
+            follow_redirects: false
+            fail_if_not_ssl: true
+            preferred_ip_protocol: ip4
+            headers:
+              Host: auth.${domain}
+            tls_config:
+              server_name: auth.${domain}
         tcp_connect:
           prober: tcp
           timeout: 5s
@@ -168,6 +184,28 @@ spec:
         - http://ntfy.ntfy.svc.cluster.local/v1/health
         - http://authelia.authelia.svc.cluster.local/api/health
         - http://claude-agent.claude-agent.svc.cluster.local:8080/healthz
+---
+# Home services as a tailnet device reaches them: blackbox -> Tailscale egress
+# proxy (networking/tailscale/config/tailnet-probe.yaml) -> tailnet -> subnet
+# router -> Traefik's LoadBalancer IP. Alert: TailscaleTailnetPathDown.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: tailnet
+  namespace: victoriametrics
+spec:
+  jobName: blackbox-tailnet
+  vmProberSpec:
+    url: blackbox-exporter.victoriametrics.svc.cluster.local:9115
+  module: http_tailnet
+  interval: 60s
+  scrapeTimeout: 15s
+  targets:
+    staticConfig:
+      labels:
+        probe_group: tailnet
+      targets:
+        - https://tailnet-probe.tailscale.svc.cluster.local/api/health
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMProbe

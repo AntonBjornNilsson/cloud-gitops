@@ -4,7 +4,8 @@ metadata:
   name: tailscale
   namespace: tailscale
 spec:
-  # Operator and the proxy pods it creates (the subnet router Connector)
+  # Operator and the proxy pods it creates (the subnet router Connector and the
+  # tailnet-probe egress proxy, which also has its own policy in config/)
   endpointSelector: {}
   ingress:
     # Proxy metrics scrape from VictoriaMetrics (ProxyClass metrics)

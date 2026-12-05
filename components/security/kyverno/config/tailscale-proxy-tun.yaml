@@ -1,4 +1,4 @@
-# The Tailscale proxies run unprivileged (NET_ADMIN, ProxyClass "resources" in
+# The Tailscale proxies run unprivileged (NET_ADMIN, ProxyClasses "resources" and "tailnet-probe" in
 # components/networking/tailscale/config/), so tailscaled can't create
 # /dev/net/tun itself. The ProxyClass can't add volumes, so the node's device
 # is mounted here at Pod creation (the runtime allows tun, as for gluetun).
