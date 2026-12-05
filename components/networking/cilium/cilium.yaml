@@ -43,6 +43,15 @@ spec:
     routingMode: tunnel
     tunnelProtocol: vxlan
 
+    # Socket-level service translation only in the host namespace; pods get
+    # per-packet translation at their interface instead. Pods that forward
+    # traffic they did not open (the Tailscale subnet router) need it: with
+    # socket LB in pods their forwarded packets to Service/LoadBalancer IPs
+    # left untranslated, and failed (host unreachable) whenever MetalLB
+    # announced the IP from the pod's own node.
+    socketLB:
+      hostNamespaceOnly: true
+
     # Cgroup v2 configuration
     cgroup:
       autoMount:
