@@ -268,9 +268,16 @@ tool, version and exceptions file.
 - **What:** Restrictive tailnet ACLs (which device may reach what), tailnet lock (new nodes must be signed
   by a trusted node), device approval and key expiry.
 - **Why:** Tailscale is a second way into the network that bypasses Cloudflare and the router.
-- **Now:** Verify.
+- **Now:** Verify. Read the effective policy from the packet filter the subnet router receives
+  (`tailscale debug netmap | jq .PacketFilterRules` in the Connector pod); state in the register (G2).
+- **Plan (lecture 14):** Write a least-privilege policy: people's devices reach only the services they use
+  (Traefik's LoadBalancer, LAN DNS), the operator's tagged devices only what they need (the `tailnet-probe`
+  egress proxy: Traefik's LoadBalancer on 443; the Connector and the operator: nothing inbound). Keep subnet
+  route auto-approval working (`TailscaleRoutesNotApproved`). After applying, `TailscaleTailnetPathDown` (the
+  `tailnet` blackbox probe, home over the tailnet end to end) must stay green and a phone must still load home
+  sites. Then tailnet lock, device approval and key expiry.
 - **Effort:** S
-- **Decision (I8):** **Now.** ACLs managed as code if the API allows it.
+- **Decision (I8):** **Now.** ACLs managed as code if the API allows it (in the secrets repo, never here).
 
 ### I9 Node SSH access
 - **What:** Key-only (hardware-backed) SSH, no root login, no passwords, only from the admin network; or
