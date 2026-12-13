@@ -14,15 +14,20 @@ spec:
     - name: system-traefik
     - name: system-truenas-csi
     - name: system-cert-manager-config
+    - name: system-cloudnative-pg
   retryInterval: 1m0s
   timeout: 10m0s
   # Not wait: true, which would also wait for system-harbor-config (listed in this
-  # Kustomization, and depending on it): deadlock. Ready = the HelmRelease is Ready.
+  # Kustomization, and depending on it): deadlock. Ready = the HelmRelease and the database are Ready.
   wait: false
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       name: harbor
+      namespace: harbor
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      name: harbor-db
       namespace: harbor
   postBuild:
     substituteFrom:

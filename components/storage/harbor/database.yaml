@@ -1,0 +1,102 @@
+# Harbor's PostgreSQL, run by CloudNativePG (storage/cloudnative-pg) instead of the
+# database bundled with the chart. Service: harbor-db-rw. Stay on the major version that
+# Harbor ships in its own harbor-db image (Harbor 2.16: PostgreSQL 18).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: harbor-db-owner
+  namespace: harbor
+  labels:
+    # The operator follows changes: the role's password always equals this one
+    cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+  username: harbor
+  password: "${harbor_db_password}"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: harbor-db
+  namespace: harbor
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  instances: 1
+  # A disruption budget for a single instance would block node drains
+  enablePDB: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  bootstrap:
+    initdb:
+      database: registry
+      owner: harbor
+      secret:
+        name: harbor-db-owner
+      localeCollate: en_US.utf8
+      localeCType: en_US.utf8
+      # One-off: copies the old server's data in; removed in the next commit
+      import:
+        type: microservice
+        databases: [registry]
+        source:
+          externalCluster: old
+  externalClusters:
+    - name: old
+      connectionParameters:
+        host: harbor-database
+        user: postgres
+        dbname: registry
+      password:
+        name: harbor-database
+        key: POSTGRES_PASSWORD
+  postgresql:
+    parameters:
+      # core and exporter may open maxOpenConns (harbor.yaml) each
+      max_connections: "250"
+  storage:
+    storageClass: nas-iscsi
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 20m
+      memory: 192Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+---
+# On top of the namespace-wide policy in cilium-policy.yaml (which allows Harbor itself)
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: harbor-db
+  namespace: harbor
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
+  ingress:
+    # Status and control API, used by the operator
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cnpg-system
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Metrics scrape from VictoriaMetrics
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: victoriametrics
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP
+  egress:
+    # The instance manager watches its Cluster
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

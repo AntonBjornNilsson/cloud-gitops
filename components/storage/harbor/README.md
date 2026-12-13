@@ -57,6 +57,7 @@ compressed (107 image versions on the nodes) when Harbor was enabled.
 | File | What |
 |---|---|
 | `harbor.yaml` | Namespace, HelmRepository, HelmRelease (goharbor `harbor` chart), admin password and secret key Secrets |
+| `database.yaml` | PostgreSQL (`Cluster` harbor-db, run by `storage/cloudnative-pg`), its owner Secret and network policy |
 | `cilium-policy.yaml` | Ingress from Traefik on 8080, metrics on 8001; egress HTTPS to upstream registries |
 | `config/app/configure.py` | Harbor configuration from code, via the API: proxy registries and projects, `homelab` project, push robot, weekly GC |
 | `config/harbor-config.yaml` | CronJob running `configure.py` every 30 min |
