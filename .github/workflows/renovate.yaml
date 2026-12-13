@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Only log what would be done
+        description: Change nothing on GitHub, only log the branches and PRs it would create
         type: boolean
         default: false
 permissions: {}
@@ -52,8 +52,13 @@ jobs:
           # Commits through the API, so GitHub signs them as the App
           RENOVATE_PLATFORM_COMMIT: enabled
           RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
-          # The updates found are only listed at debug level
-          LOG_LEVEL: ${{ inputs.dry_run && 'debug' || 'info' }}
+          # Docker Hub refuses anonymous requests past page 10 of a tag list (100 tags a page).
+          # Renovate then falls back to a list without release dates, and minimumReleaseAge
+          # is skipped for every image with over 1000 tags
+          RENOVATE_DOCKER_MAX_PAGES: "10"
+          # Never debug: these logs are public, and debug prints response headers that
+          # include the home IP address. Debug locally instead (RENOVATE_PLATFORM=local)
+          LOG_LEVEL: info
         with:
           renovate-image: ${{ steps.image.outputs.name }}
           renovate-version: 45.25.3

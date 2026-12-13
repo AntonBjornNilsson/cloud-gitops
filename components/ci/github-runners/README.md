@@ -175,5 +175,12 @@ its own GitHub App, so its pull requests trigger `validate`. Setup, once:
    pull requests by that account.
 4. Set the repository variable `RENOVATE_CLIENT_ID` to the App's client ID. This switches the workflow on.
 
-Then `gh workflow run renovate -f dry_run=true` logs what it would do without changing anything.
+Then `gh workflow run renovate -f dry_run=true` logs what it would do without changing anything. Never raise
+`LOG_LEVEL` in the workflow: on a public repository its logs are public, and debug logs include the home IP address.
+For details, run it locally in a checkout; it only looks updates up:
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" -w /repo -e RENOVATE_PLATFORM=local -e RENOVATE_DOCKER_MAX_PAGES=10 -e LOG_LEVEL=debug ghcr.io/renovatebot/renovate:45
+```
+
 Two Renovate instances must never run on the same repository: they use the same branch names.
