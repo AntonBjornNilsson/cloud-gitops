@@ -5,6 +5,7 @@ resources:
   - authelia.yaml
   - cfgate.yaml
   - cert-manager.yaml
+  - cloudnative-pg.yaml
   - dispatcharr.yaml
   - exposure-map.yaml
   - flux.yaml

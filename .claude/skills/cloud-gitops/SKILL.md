@@ -315,6 +315,14 @@ quantile_over_time(0.95, rate(container_cpu_usage_seconds_total{namespace="<ns>"
   in a privileged sidecar, no Harbor push login), enabled per repository with `runners.py repos --dind`; its
   job-start hook refuses pull requests and every branch but `main`.
 
+## Databases (CloudNativePG)
+
+**Every PostgreSQL runs under the CloudNativePG operator** (`components/storage/cloudnative-pg/`, user rule): an app that
+needs one gets a `Cluster` next to its manifests, never a `postgres` Deployment or a chart's bundled database. Template:
+`services/media/getting/dispatcharr/database.yaml`; choices, network policy, upgrades and importing an existing database:
+the component's README. Not moved yet: tracearr (needs an image with TimescaleDB and its toolkit) and harbor
+(chart-bundled). UniFi's is part of its appliance image. Before a major version, check the app's own `pg_dump`.
+
 ## Storage & backups (TrueNAS NAS)
 
 All storage is on the TrueNAS NAS (pool `tank`, a stripe of two HDDs: **no redundancy**). There is **no offsite

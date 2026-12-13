@@ -75,3 +75,23 @@ spec:
           annotations:
             summary: "{{ $value }} VolumeSnapshot operation(s) in flight for over an hour"
             description: "A snapshot or snapshot delete is not finishing; usually the CSI driver (truenas-csi) is failing or the NAS API is unreachable."
+
+    - name: cloudnative-pg
+      rules:
+        - alert: PostgresInstanceDown
+          # Scraped but PostgreSQL doesn't answer, or the pod can't be scraped at all
+          expr: cnpg_collector_up == 0 or up{job=~".*cloudnative-pg-instances"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PostgreSQL {{ $labels.namespace }}/{{ $labels.pod }} is down"
+            description: "Check `kubectl get clusters.postgresql.cnpg.io -A` and the pod's log (container postgres)."
+        - alert: PostgresOperatorDown
+          expr: absent(up{job=~".*cloudnative-pg-operator"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The CloudNativePG operator is not running"
+            description: "Running databases keep working, but nothing restarts or repairs them, and changes to a Cluster are refused (webhook). Check the cnpg-system namespace."
