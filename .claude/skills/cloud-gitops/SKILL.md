@@ -312,8 +312,8 @@ quantile_over_time(0.95, rate(container_cpu_usage_seconds_total{namespace="<ns>"
   any workflow that does. Own images in manifests: `harbor.${domain}/homelab/<image>:<tag>`.
 - `homelab` runners have no docker daemon (rootless BuildKit sidecar): see the runners README for testing and
   scanning images without `docker run`. Jobs that really need a daemon use `runs-on: homelab-dind` (rootless Docker
-  in a privileged sidecar, no Harbor push login), enabled per repository with `runners.py repos --dind`; never for
-  `pull_request` workflows.
+  in a privileged sidecar, no Harbor push login), enabled per repository with `runners.py repos --dind`; its
+  job-start hook refuses pull requests and every branch but `main`.
 
 ## Storage & backups (TrueNAS NAS)
 

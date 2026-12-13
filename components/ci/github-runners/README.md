@@ -55,7 +55,9 @@ Running as uid 1000 keeps most of the isolation: dockerd has no effective capabi
 container is uid 1000 or a subordinate uid on the node. It is still weaker than `homelab` (no seccomp or
 AppArmor, the node's `/dev` is visible), so:
 
-- only use it when a job can't run on `homelab`, and never in a `pull_request` workflow;
+- a job-start hook (`trusted-job-only.sh`) fails every job that isn't `main`'s own workflow, before its first
+  step: no pull requests, no other branches;
+- only use it when a job can't run on `homelab`;
 - same network policy, quota, priority and one-job pods as the other runners;
 - Kyverno exception `github-runners-dind` (privileged), pods named `homelab-dind-*` only.
 

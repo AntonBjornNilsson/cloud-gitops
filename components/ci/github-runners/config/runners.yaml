@@ -54,6 +54,16 @@ data:
     #!/bin/sh
     mkdir -p "$HOME/.docker" && cp /run/harbor-push/config.json "$HOME/.docker/config.json"
     docker buildx create --name homelab --driver remote --use tcp://127.0.0.1:1234 >/dev/null 2>&1 || true
+  # Docker-in-Docker runners (privileged sidecar) only: fail the job before its first
+  # step unless it runs main's own workflow. An allowlist, because pull_request_target
+  # also reports main as its ref.
+  trusted-job-only.sh: |
+    #!/bin/sh
+    case "$GITHUB_EVENT_NAME" in
+      schedule|workflow_dispatch|issues|push) [ "$GITHUB_REF" = refs/heads/main ] && exit 0 ;;
+    esac
+    echo "::error::homelab-dind only runs workflows of the main branch (event $GITHUB_EVENT_NAME, ref $GITHUB_REF). Use runs-on: homelab."
+    exit 1
 ---
 # CI never preempts homelab workloads and is the first to go under node pressure
 apiVersion: scheduling.k8s.io/v1

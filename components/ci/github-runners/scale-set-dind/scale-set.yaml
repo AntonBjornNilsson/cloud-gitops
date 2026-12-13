@@ -10,7 +10,8 @@
 # nested container has to mount its own /proc and Kubernetes masks the pod's /proc
 # unless the container is privileged (or the pod has its own user namespace,
 # hostUsers: false, which needs containerd 2 on the nodes). That makes this pod weaker
-# than the BuildKit one: never use it for pull_request workflows.
+# than the BuildKit one, so a job-start hook refuses every job that isn't main's own
+# workflow (pull requests, other branches).
 #
 # Jobs get no Harbor push login here: build and push images on `homelab`.
 ---
@@ -180,6 +181,8 @@ spec:
             env:
               - name: DOCKER_HOST
                 value: unix:///run/docker/docker.sock
+              - name: ACTIONS_RUNNER_HOOK_JOB_STARTED
+                value: /home/runner/hooks/trusted-job-only.sh
             securityContext:
               runAsUser: 1001
               allowPrivilegeEscalation: false
@@ -195,11 +198,18 @@ spec:
                 memory: 1Gi
                 ephemeral-storage: 5Gi
             volumeMounts:
+              - name: hooks
+                mountPath: /home/runner/hooks
+                readOnly: true
               - name: docker-socket
                 mountPath: /run/docker
               - name: work
                 mountPath: /home/runner/_work
         volumes:
+          - name: hooks
+            configMap:
+              name: runner-hooks
+              defaultMode: 0555
           - name: docker-data
             emptyDir:
               sizeLimit: 12Gi
