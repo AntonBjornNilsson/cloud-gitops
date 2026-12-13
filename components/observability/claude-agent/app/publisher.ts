@@ -15,6 +15,8 @@ const BRANCH = process.env.GITHUB_BRANCH ?? 'main';
 const APP_DIR = process.env.GITHUB_APP_DIR ?? '/etc/github-app';
 const PUSH_ATTEMPTS = 3;
 const CHECK = process.env.REQUIRED_CHECK ?? 'validate';
+// The GitHub App our Renovate runs as (.github/workflows/renovate.yaml)
+const RENOVATE_LOGIN = process.env.RENOVATE_LOGIN || 'renovate[bot]';
 // The agent may change its own component; like everything else it only lands after a yes on the diff
 const FORBIDDEN = /^(cluster\/flux-system\/|\.github\/|\.claude\/)/;
 
@@ -59,7 +61,7 @@ async function github(method: string, path: string, body?: unknown, auth = true)
 // Only Renovate's own open PRs into main, and never one whose required check already failed
 async function renovatePr(n: number): Promise<{ number: number; sha: string }> {
   const pr = await github('GET', `/pulls/${n}`);
-  if (pr.state !== 'open' || pr.base.ref !== BRANCH || !String(pr.head.ref).startsWith('renovate/') || pr.head.repo?.full_name !== REPO || pr.user?.login !== 'renovate[bot]') {
+  if (pr.state !== 'open' || pr.base.ref !== BRANCH || !String(pr.head.ref).startsWith('renovate/') || pr.head.repo?.full_name !== REPO || pr.user?.login !== RENOVATE_LOGIN) {
     throw new Error(`#${n} is not an open Renovate PR into ${BRANCH}`);
   }
   const files = (await github('GET', `/pulls/${n}/files?per_page=100`)) as { filename: string }[];

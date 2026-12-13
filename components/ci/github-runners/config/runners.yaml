@@ -65,7 +65,8 @@ preemptionPolicy: Never
 globalDefault: false
 description: GitHub Actions runner pods; below every other workload.
 ---
-# Hard ceiling for all scale sets together (each has maxRunners 2)
+# Hard ceiling for all scale sets together (maxRunners: 2 each, 1 for Docker-in-Docker).
+# Room for two ordinary runner pods and one Docker-in-Docker pod at a time.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -76,8 +77,8 @@ spec:
     pods: "4"
     requests.cpu: "2"
     requests.memory: 4Gi
-    limits.memory: 16Gi
-    limits.ephemeral-storage: 100Gi
+    limits.memory: 20Gi
+    limits.ephemeral-storage: 120Gi
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository

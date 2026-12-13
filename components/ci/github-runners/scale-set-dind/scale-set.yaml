@@ -1,0 +1,214 @@
+# Docker-in-Docker variant of ../scale-set/, for jobs that need a Docker daemon
+# (`docker run`, container actions such as Renovate's). Workflows use
+# `runs-on: homelab-dind`; everything else stays on `homelab`. Rendered, like
+# ../scale-set/, once per repository by a Flux Kustomization in the secrets repo, and
+# only for the repositories listed there (runners.py repos --dind).
+#
+# The daemon is rootless Docker: dockerd and every container run as uid 1000, "root"
+# in a container is uid 1000 or a subordinate uid on the node, and no process has a
+# capability outside its user namespace. The sidecar is still `privileged`, because a
+# nested container has to mount its own /proc and Kubernetes masks the pod's /proc
+# unless the container is privileged (or the pod has its own user namespace,
+# hostUsers: false, which needs containerd 2 on the nodes). That makes this pod weaker
+# than the BuildKit one: never use it for pull_request workflows.
+#
+# Jobs get no Harbor push login here: build and push images on `homelab`.
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  # The Kyverno exceptions match the homelab-dind- prefix
+  name: homelab-dind-${scale_set}
+  namespace: arc-runners
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      # Same version as the controller (../controller.yaml)
+      version: "0.15.1"
+      sourceRef:
+        kind: HelmRepository
+        name: arc
+        namespace: arc-runners
+      interval: 12h
+  timeout: 5m
+  install:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 2m
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 3m
+    remediation:
+      retries: 3
+  values:
+    githubConfigUrl: "${github_config_url}"
+    githubConfigSecret: arc-github-app
+    runnerScaleSetName: homelab-dind-${scale_set}
+    scaleSetLabels:
+      - homelab-dind
+    runnerGroup: default
+    minRunners: 0
+    maxRunners: 1
+    controllerServiceAccount:
+      namespace: arc-system
+      name: arc-gha-rs-controller
+    listenerTemplate:
+      spec:
+        automountServiceAccountToken: true
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          runAsGroup: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: listener
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 128Mi
+    template:
+      spec:
+        # Jobs get no Kubernetes credentials (and the network policy blocks the API anyway)
+        automountServiceAccountToken: false
+        enableServiceLinks: false
+        priorityClassName: github-runners
+        # Not on the control-plane node
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+        securityContext:
+          runAsNonRoot: true
+          # The Docker socket's group (dockerd --group below)
+          supplementalGroups: [1000]
+          seccompProfile:
+            type: RuntimeDefault
+        initContainers:
+          # Ubuntu's AppArmor only lets known programs, by path, create a usable user
+          # namespace. It knows /usr/bin/rootlesskit; the image has it in /usr/local/bin.
+          - name: rootlesskit
+            image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+            command: ["cp", "/usr/local/bin/rootlesskit", "/out/rootlesskit"]
+            securityContext:
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+                ephemeral-storage: 50Mi
+              limits:
+                cpu: 500m
+                memory: 64Mi
+                ephemeral-storage: 100Mi
+            volumeMounts:
+              - name: rootlesskit
+                mountPath: /out
+          # Native sidecar: started (and ready) before the runner, stopped after it
+          - name: dockerd
+            image: docker:29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+            restartPolicy: Always
+            args:
+              - dockerd
+              - --host=unix:///run/docker/docker.sock
+              # root in the daemon's user namespace = gid 1000 in the pod
+              - --group=root
+            env:
+              # /usr/bin first, so dockerd-rootless.sh finds the copied rootlesskit
+              - name: PATH
+                value: /usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin:/bin
+              # Unix socket only, no TCP listener
+              - name: DOCKER_TLS_CERTDIR
+                value: ""
+            startupProbe:
+              exec:
+                command: ["docker", "--host=unix:///run/docker/docker.sock", "version"]
+              periodSeconds: 2
+              failureThreshold: 60
+            securityContext:
+              privileged: true
+              runAsUser: 1000
+              runAsGroup: 1000
+            # The job's containers run inside these limits too
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+                ephemeral-storage: 1Gi
+              limits:
+                cpu: "2"
+                memory: 3Gi
+                ephemeral-storage: 15Gi
+            volumeMounts:
+              # The parent of Docker's data directory: dockerd must own that one itself
+              - name: docker-data
+                mountPath: /home/rootless/.local/share
+              - name: docker-socket
+                mountPath: /run/docker
+              # Same path as in the runner, so `docker run -v $GITHUB_WORKSPACE:...` works
+              - name: work
+                mountPath: /home/runner/_work
+              - name: rootlesskit
+                mountPath: /usr/bin/rootlesskit
+                subPath: rootlesskit
+                readOnly: true
+        containers:
+          - name: runner
+            image: ghcr.io/actions/actions-runner:2.339.0@sha256:10b27a808cadac719f97ba54e0aad3f97de2809fae33a9d7c0e7173147952359
+            command: ["/home/runner/run.sh"]
+            envFrom:
+              - configMapRef:
+                  name: runner-env
+            env:
+              - name: DOCKER_HOST
+                value: unix:///run/docker/docker.sock
+            securityContext:
+              runAsUser: 1001
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+                ephemeral-storage: 1Gi
+              limits:
+                cpu: "1"
+                memory: 1Gi
+                ephemeral-storage: 5Gi
+            volumeMounts:
+              - name: docker-socket
+                mountPath: /run/docker
+              - name: work
+                mountPath: /home/runner/_work
+        volumes:
+          - name: docker-data
+            emptyDir:
+              sizeLimit: 12Gi
+          - name: docker-socket
+            emptyDir:
+              sizeLimit: 10Mi
+          - name: work
+            emptyDir:
+              sizeLimit: 4Gi
+          - name: rootlesskit
+            emptyDir:
+              sizeLimit: 50Mi

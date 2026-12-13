@@ -34,7 +34,7 @@ read `.agents/skills/cloud-gitops-architecture/SKILL.md`. This file is the quick
    | `network-substitutions` (`flux-substitutions/network.yaml`) | MetalLB pools, LoadBalancer IPs, `k8s_api_host`, `tailscale_*` |
    | `observability-substitutions` (`flux-substitutions/observability.yaml`) | Grafana OIDC (`victoriametrics_*`), `ntfy_*`, `grafana_admin_*`, `homeassistant_token` |
    | `storage-substitutions` (`flux-substitutions/storage.yaml`) | `nas_host`, `nas_client_network`, `truenas_api_key` |
-   | `claude-agent-substitutions` (`flux-substitutions/claude-agent.yaml`) | GitHub App, Claude token (`ghcr_repo` unused since the image moved to Harbor) |
+   | `claude-agent-substitutions` (`flux-substitutions/claude-agent.yaml`) | GitHub App, Claude token, `renovate_bot_login` (whose PRs the agent may merge) (`ghcr_repo` unused since the image moved to Harbor) |
    | `ci-substitutions` (`flux-substitutions/ci.yaml`) | ARC runners' GitHub App (`arc_*`), read only by `system-github-runners-config`; per-repository scale sets are Kustomizations in the secrets repo's `github-runners/repos.yaml` (`runners.py`) |
    | `media-substitutions` (`flux-substitutions/media.yaml`) | `pia_*`, *arr API keys, dispatcharr, jellyfin, tracearr |
    | `apps-substitutions` (`flux-substitutions/apps.yaml`) | headlamp, open-webui, homepage, weather, vaultwarden, unifi |
@@ -249,6 +249,8 @@ Pod and its controller. Current exceptions:
   sidecar needs seccomp + AppArmor `Unconfined`, `SETUID`/`SETGID` and privilege escalation (newuidmap) for its user
   namespace (`restrict-seccomp`, `restrict-seccomp-strict`, `restrict-apparmor-profiles`, `disallow-capabilities-strict`,
   `disallow-privilege-escalation`); the runner container stays restricted. Runner egress: public internet on 80/443 only.
+  Docker-in-Docker runners (`homelab-dind-*`) also have a privileged sidecar (`disallow-privileged-containers`):
+  rootless Docker as uid 1000, privileged only for an unmasked `/proc`; not needed once the nodes run containerd 2.
 - Host in probes (`disallow-host-probes`): MetalLB's hostNetwork speaker and frr-k8s probe `127.0.0.1`.
 - hostPath (`disallow-host-path` + `restrict-volume-types`): gluetun pods' `/dev/net/tun` (dispatcharr, prowlarr,
   qbittorrent), matter-server, node-exporter, smartctl-exporter, vlagent, kepler.
@@ -308,8 +310,10 @@ quantile_over_time(0.95, rate(container_cpu_usage_seconds_total{namespace="<ns>"
   secrets repo by `github-runners/runners.py`), images go to `$HARBOR_REGISTRY/homelab/<image>` with
   registry build cache there. Never GHCR, GitHub Packages, release assets or the GitHub Actions cache; flag
   any workflow that does. Own images in manifests: `harbor.${domain}/homelab/<image>:<tag>`.
-- Runners have no docker daemon (rootless BuildKit sidecar): see the runners README for testing and scanning
-  images without `docker run`.
+- `homelab` runners have no docker daemon (rootless BuildKit sidecar): see the runners README for testing and
+  scanning images without `docker run`. Jobs that really need a daemon use `runs-on: homelab-dind` (rootless Docker
+  in a privileged sidecar, no Harbor push login), enabled per repository with `runners.py repos --dind`; never for
+  `pull_request` workflows.
 
 ## Storage & backups (TrueNAS NAS)
 
@@ -400,7 +404,8 @@ backup**; only TrueNAS snapshots on the same disks (undo, not disaster recovery)
   extra=$(gh api repos/{owner}/{repo}/rulesets/<id> --jq '[.bypass_actors[] | select(.actor_type == "Integration")]')
   jq --argjson extra "$extra" '.bypass_actors += $extra' .github/rulesets/main.json | gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input -
   ```
-- Version updates come from Renovate (`.github/renovate.json5`, weekly batch, Dependency Dashboard issue); patches
+- Version updates come from Renovate, self-hosted on the cluster's runners (`.github/workflows/renovate.yaml`, its own
+  GitHub App; setup in the runners README) with `.github/renovate.json5` (weekly batch, Dependency Dashboard issue); patches
   automerge, and the claude-agent's Saturday `updates` run merges the rest it judges safe, majors included (never stateful
   stores' majors). That run is zero-touch: applied without the ntfy question, then a health review 30 min later.
   After a bump, trivy-operator rescans the new images: `kubectl --context=<admin> get vulnerabilityreports -n <ns> -o wide`.

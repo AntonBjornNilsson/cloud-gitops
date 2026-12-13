@@ -163,6 +163,9 @@ spec:
               value: "${github_repo}"
             - name: GITHUB_BRANCH
               value: main
+            # Only this account's PRs may be merged: <app slug>[bot]
+            - name: RENOVATE_LOGIN
+              value: "${renovate_bot_login}"
           volumeMounts:
             - name: app
               mountPath: /app/src

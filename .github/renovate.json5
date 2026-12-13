@@ -2,6 +2,7 @@
 // `validate` check gates them like any other PR. After merge Flux deploys the
 // change and trivy-operator rescans the new images, so the
 // ImageCriticalVulnerabilities alert clears (or keeps firing) on its own.
+// Runs on the cluster's own runners: .github/workflows/renovate.yaml.
 // Overview: the "Dependency Dashboard" issue; nothing there needs ticking.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
@@ -56,6 +57,15 @@
       ],
       datasourceTemplate: "docker",
     },
+    // Renovate itself. From its GitHub releases, not the image: GHCR has no release
+    // dates, so minimumReleaseAge would not apply
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/renovate\\.yaml$/"],
+      matchStrings: ["renovate-version: (?<currentValue>\\S+)"],
+      depNameTemplate: "renovatebot/renovate",
+      datasourceTemplate: "github-releases",
+    },
   ],
   packageRules: [
     // `:latest` images can't get version bumps; pin them to a digest
@@ -77,6 +87,12 @@
     {
       matchManagers: ["github-actions"],
       matchUpdateTypes: ["minor", "patch", "digest"],
+      automerge: true,
+    },
+    {
+      matchManagers: ["custom.regex"],
+      matchDepNames: ["renovatebot/renovate"],
+      matchUpdateTypes: ["minor", "patch"],
       automerge: true,
     },
     // Core platform (storage, networking, security, Flux): always

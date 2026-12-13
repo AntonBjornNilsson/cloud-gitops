@@ -1,0 +1,60 @@
+# Self-hosted Renovate on the homelab cluster's Docker-in-Docker runner
+# (components/ci/github-runners). What it updates and when: .github/renovate.json5,
+# whose `schedule` decides when pull requests are opened; the runs outside it refresh
+# the Dependency Dashboard and merge automerge PRs whose `validate` passed (Renovate
+# merges at most two per run, hence the hourly runs on batch day).
+#
+# It acts as its own GitHub App, never GITHUB_TOKEN: pull requests opened with that one
+# don't trigger `validate`. Set up once (components/ci/github-runners/README.md):
+# - variable RENOVATE_CLIENT_ID: until it exists, every run is skipped;
+# - environment `renovate`, limited to main, with the secret RENOVATE_PRIVATE_KEY: no
+#   other branch's workflow can read the key.
+name: renovate
+on:
+  schedule:
+    - cron: "23 2-20 * * 6"
+    - cron: "23 5,17 * * 0-5"
+  # A ticked checkbox on the Dependency Dashboard
+  issues:
+    types: [edited]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only log what would be done
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: renovate
+jobs:
+  renovate:
+    if: >-
+      vars.RENOVATE_CLIENT_ID != '' &&
+      (github.event_name != 'issues' ||
+      (github.event.issue.title == 'Dependency Dashboard' &&
+      github.event.sender.login == github.repository_owner))
+    runs-on: homelab-dind
+    environment: renovate
+    timeout-minutes: 45
+    steps:
+      # Through Harbor's GHCR cache. Logs of a public repository are public: mask the host.
+      - id: image
+        run: |
+          echo "::add-mask::$HARBOR_REGISTRY"
+          echo "name=$HARBOR_REGISTRY/ghcr/renovatebot/renovate" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_PRIVATE_KEY }}
+      - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          # Commits through the API, so GitHub signs them as the App
+          RENOVATE_PLATFORM_COMMIT: enabled
+          RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
+          LOG_LEVEL: info
+        with:
+          renovate-image: ${{ steps.image.outputs.name }}
+          renovate-version: 45.25.3
+          token: ${{ steps.app.outputs.token }}
