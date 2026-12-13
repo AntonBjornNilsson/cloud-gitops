@@ -133,6 +133,11 @@ spec:
             expression: "!(object.metadata.namespace in ['kube-system'])"
       disallow-privileged-containers:
         matchConditions:
+          # GitHub runners' Docker-in-Docker sidecar (github-runners/scale-set-dind): nested
+          # containers need an unmasked /proc. It is rootless (uid 1000, no effective
+          # capabilities); drop this once the nodes run containerd 2 (hostUsers: false)
+          - name: github-runners-dind
+            expression: "!(object.metadata.namespace == 'arc-runners' && object['metadata']['name'].startsWith('homelab-dind-'))"
           # Coroot node-agent: loads eBPF programs (operator hardcodes privileged)
           - name: coroot
             expression: "!(object.metadata.namespace == 'coroot' && object['metadata']['name'].startsWith('coroot-node-agent'))"
