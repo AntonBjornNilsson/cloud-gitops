@@ -37,21 +37,6 @@ spec:
         name: dispatcharr-db-owner
       localeCollate: en_US.utf8
       localeCType: en_US.utf8
-      # One-off: copies the old server's data in; removed in the next commit
-      import:
-        type: microservice
-        databases: [dispatcharr]
-        source:
-          externalCluster: old
-  externalClusters:
-    - name: old
-      connectionParameters:
-        host: dispatcharr-db
-        user: dispatch
-        dbname: dispatcharr
-      password:
-        name: dispatcharr-db
-        key: password
   storage:
     storageClass: nas-iscsi
     size: 5Gi

@@ -22,122 +22,6 @@ spec:
     requests:
       storage: 10Gi
 ---
-# On the NAS (truenas-csi)
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: dispatcharr-db-nas
-  namespace: dispatcharr
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: nas-iscsi
-  resources:
-    requests:
-      storage: 5Gi
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: dispatcharr-db
-  namespace: dispatcharr
-type: Opaque
-stringData:
-  password: "${dispatcharr_db_password}"
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: dispatcharr-db
-  namespace: dispatcharr
-spec:
-  # Two postgres instances must never share the data directory (RWX volume)
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: dispatcharr-db
-  template:
-    metadata:
-      labels:
-        app: dispatcharr-db
-    spec:
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 999
-        runAsGroup: 999
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: db
-          image: postgres:17.12
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-          env:
-            - name: POSTGRES_DB
-              value: dispatcharr
-            - name: POSTGRES_USER
-              value: dispatch
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: dispatcharr-db
-                  key: password
-          # POSTGRES_PASSWORD only takes effect when the data directory is first
-          # initialised; keep the role's password in sync with the Secret on every
-          # start (local socket connections are trusted in the official image).
-          lifecycle:
-            postStart:
-              exec:
-                command:
-                  - sh
-                  - -c
-                  - |
-                    [ -n "$POSTGRES_PASSWORD" ] || exit 0
-                    for i in $(seq 1 60); do pg_isready -q -U dispatch -d dispatcharr && break; sleep 2; done
-                    echo "ALTER USER dispatch PASSWORD :'pw';" | psql -q -v ON_ERROR_STOP=1 -v pw="$POSTGRES_PASSWORD" -U dispatch -d dispatcharr || true
-          ports:
-            - containerPort: 5432
-          readinessProbe:
-            exec:
-              command:
-                - pg_isready
-                - -U
-                - dispatch
-                - -d
-                - dispatcharr
-          resources:
-            requests:
-              cpu: 20m
-              memory: 128Mi
-            limits:
-              cpu: 1
-              memory: 1Gi
-          volumeMounts:
-            - name: db-data
-              mountPath: /var/lib/postgresql/data
-              subPath: db
-      volumes:
-        - name: db-data
-          persistentVolumeClaim:
-            claimName: dispatcharr-db-nas
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: dispatcharr-db
-  namespace: dispatcharr
-spec:
-  selector:
-    app: dispatcharr-db
-  ports:
-    - port: 5432
-      targetPort: 5432
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -222,12 +106,49 @@ spec:
           type: RuntimeDefault
       # IPTV provider names get NXDOMAIN noise for A and AAAA on every cluster search domain with
       # the default ndots:5. ndots:1 sends dotted names straight to gluetun's resolver; the
-      # single-label dispatcharr-db/redis still resolve via the search list.
+      # single-label dispatcharr-db-rw/redis still resolve via the search list.
       dnsConfig:
         options:
           - name: ndots
             value: "1"
       initContainers:
+        # PostgreSQL 19 client programs for Dispatcharr's own backup and restore: the image
+        # has version 17, and pg_dump refuses a newer server. The image's pg_wrapper runs the
+        # newest version under /usr/lib/postgresql. Own libpq too, so nothing in the image
+        # changes. Same tag as the server (database.yaml); a new major also needs the
+        # mountPaths below changed. Drop this once Dispatcharr ships that version.
+        - name: pg-client
+          image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
+          command:
+            - bash
+            - -ec
+            - |
+              v=$(ls /usr/lib/postgresql | sort -V | tail -n 1)
+              dir=/usr/lib/postgresql/$v/client
+              mkdir -p "/out/$v/bin" "/out/$v/client"
+              cp -L /usr/lib/x86_64-linux-gnu/libpq.so.5 "/out/$v/client/"
+              for p in pg_dump pg_restore psql pg_isready; do
+                cp -L "/usr/lib/postgresql/$v/bin/$p" "/out/$v/client/"
+                printf '#!/bin/sh\nLD_LIBRARY_PATH=%s exec %s/%s "$@"\n' "$dir" "$dir" "$p" > "/out/$v/bin/$p"
+                chmod 755 "/out/$v/bin/$p"
+              done
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          volumeMounts:
+            - name: pg-client
+              mountPath: /out
         - name: gluetun
           image: qmcgaw/gluetun:v3.41.3
           restartPolicy: Always
@@ -259,7 +180,7 @@ spec:
             - name: IP6TABLES
               value: "off"
             # DNS stays on gluetun's own resolver (no DNS_KEEP_NAMESERVER): stream lookups must not
-            # leak outside the tunnel. It also answers dispatcharr-db/redis via the cluster
+            # leak outside the tunnel. It also answers dispatcharr-db-rw/redis via the cluster
             # nameserver, but only while the tunnel is up; the pod is NotReady then anyway.
           ports:
             - name: http
@@ -307,7 +228,7 @@ spec:
             - name: DISPATCHARR_ENV
               value: modular
             - name: POSTGRES_HOST
-              value: dispatcharr-db
+              value: dispatcharr-db-rw
             - name: POSTGRES_DB
               value: dispatcharr
             - name: POSTGRES_USER
@@ -315,7 +236,7 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: dispatcharr-db
+                  name: dispatcharr-db-owner
                   key: password
             - name: REDIS_HOST
               value: dispatcharr-redis
@@ -349,6 +270,10 @@ spec:
             - name: data
               mountPath: /app/media
               subPath: media
+            - name: pg-client
+              mountPath: /usr/lib/postgresql/19
+              subPath: "19"
+              readOnly: true
         - name: celery
           image: ghcr.io/dispatcharr/dispatcharr:0.34.1
           securityContext:
@@ -363,7 +288,7 @@ spec:
             - name: DISPATCHARR_WEB_HOST
               value: "127.0.0.1"
             - name: POSTGRES_HOST
-              value: dispatcharr-db
+              value: dispatcharr-db-rw
             - name: POSTGRES_DB
               value: dispatcharr
             - name: POSTGRES_USER
@@ -371,7 +296,7 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: dispatcharr-db
+                  name: dispatcharr-db-owner
                   key: password
             - name: REDIS_HOST
               value: dispatcharr-redis
@@ -414,6 +339,10 @@ spec:
             - name: data
               mountPath: /app/media
               subPath: media
+            - name: pg-client
+              mountPath: /usr/lib/postgresql/19
+              subPath: "19"
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -421,6 +350,9 @@ spec:
         - name: tun
           hostPath:
             path: /dev/net/tun
+        - name: pg-client
+          emptyDir:
+            sizeLimit: 50Mi
 ---
 apiVersion: v1
 kind: Service
