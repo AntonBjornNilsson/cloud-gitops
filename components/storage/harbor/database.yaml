@@ -34,21 +34,6 @@ spec:
         name: harbor-db-owner
       localeCollate: en_US.utf8
       localeCType: en_US.utf8
-      # One-off: copies the old server's data in; removed in the next commit
-      import:
-        type: microservice
-        databases: [registry]
-        source:
-          externalCluster: old
-  externalClusters:
-    - name: old
-      connectionParameters:
-        host: harbor-database
-        user: postgres
-        dbname: registry
-      password:
-        name: harbor-database
-        key: POSTGRES_PASSWORD
   postgresql:
     parameters:
       # core and exporter may open maxOpenConns (harbor.yaml) each

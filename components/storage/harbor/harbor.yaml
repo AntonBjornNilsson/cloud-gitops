@@ -90,8 +90,6 @@ spec:
         jobservice:
           jobLog:
             size: 1Gi
-        database:
-          size: 2Gi
         redis:
           size: 1Gi
       imageChartStorage:
@@ -145,35 +143,22 @@ spec:
           limits:
             cpu: 200m
             memory: 128Mi
+    # database.yaml, not the chart's own
     database:
-      type: internal
-      internal:
-        password: ${harbor_db_password}
-        resources:
-          requests:
-            cpu: 20m
-            memory: 128Mi
-          limits:
-            cpu: "1"
-            # shm (shmSizeLimit 512Mi) is memory-backed and counts against this
-            memory: 1Gi
-        initContainer:
-          migrator:
-            resources:
-              requests:
-                cpu: 10m
-                memory: 32Mi
-              limits:
-                cpu: 500m
-                memory: 256Mi
-          permissions:
-            resources:
-              requests:
-                cpu: 1m
-                memory: 8Mi
-              limits:
-                cpu: 100m
-                memory: 64Mi
+      type: external
+      external:
+        host: harbor-db-rw
+        port: "5432"
+        username: harbor
+        coreDatabase: registry
+        # Key "password"
+        existingSecret: harbor-db-owner
+        # TLS without verifying the operator's own CA
+        sslmode: require
+      # Per pod (core, exporter); the defaults (100/900) expect the chart's database.
+      # Together below max_connections in database.yaml
+      maxIdleConns: 10
+      maxOpenConns: 100
     redis:
       type: internal
       internal:
