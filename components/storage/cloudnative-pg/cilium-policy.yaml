@@ -6,7 +6,15 @@ metadata:
 spec:
   endpointSelector: {}
   ingress:
-    # Admission webhooks
+    # Admission webhooks: k0s' API server reaches pods through the konnectivity agents
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: konnectivity-agent
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
     - fromEntities:
         - kube-apiserver
         - host
