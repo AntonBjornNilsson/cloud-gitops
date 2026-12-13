@@ -151,6 +151,11 @@ spec:
         - sourceLabels: [__meta_kubernetes_ingress_name]
           regex: claude-agent-answers
           action: drop
+        # Harbor: these bare prefixes are 404 by design. Same backend (harbor-core) as
+        # /v2/, which answers 401 and stays probed, as does the portal on /
+        - sourceLabels: [__meta_kubernetes_ingress_name, __meta_kubernetes_ingress_path]
+          regex: harbor-ingress;/(api|c|service)/
+          action: drop
         # Authelia is checked in-cluster (internal-http probe); one of its hosts
         # is intentionally served without TLS at the ingress
         - sourceLabels: [__meta_kubernetes_namespace]
