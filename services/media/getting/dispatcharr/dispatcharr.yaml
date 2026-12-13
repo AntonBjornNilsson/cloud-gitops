@@ -72,7 +72,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: db
-          image: postgres:17.12
+          image: postgres:19.0
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
