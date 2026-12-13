@@ -8,8 +8,9 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended", ":dependencyDashboard"],
   timezone: "Europe/Stockholm",
-  // One batch a week
-  schedule: ["* 4-10 * * 6"],
+  // PRs open any day, as soon as a release has settled (minimumReleaseAge), but automerge
+  // only on Saturdays: one batch of deployments a week, with the claude-agent's updates run
+  automergeSchedule: ["* * * * 6"],
   semanticCommits: "enabled",
   semanticCommitType: "chore",
   semanticCommitScope: "deps",

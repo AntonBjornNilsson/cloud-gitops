@@ -405,8 +405,8 @@ backup**; only TrueNAS snapshots on the same disks (undo, not disaster recovery)
   jq --argjson extra "$extra" '.bypass_actors += $extra' .github/rulesets/main.json | gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input -
   ```
 - Version updates come from Renovate, self-hosted on the cluster's runners (`.github/workflows/renovate.yaml`, its own
-  GitHub App; setup in the runners README) with `.github/renovate.json5` (weekly batch, Dependency Dashboard issue); patches
-  automerge, and the claude-agent's Saturday `updates` run merges the rest it judges safe, majors included (never stateful
+  GitHub App; setup in the runners README) with `.github/renovate.json5` (PRs open any day, Dependency Dashboard issue); patches
+  automerge on Saturdays, and the claude-agent's Saturday `updates` run merges the rest it judges safe, majors included (never stateful
   stores' majors). That run is zero-touch: applied without the ntfy question, then a health review 30 min later.
   After a bump, trivy-operator rescans the new images: `kubectl --context=<admin> get vulnerabilityreports -n <ns> -o wide`.
 - Before a chart bump, `helm template` old and new with the repo's values and check more than the diff: object kinds

@@ -1,8 +1,7 @@
 # Self-hosted Renovate on the homelab cluster's Docker-in-Docker runner
-# (components/ci/github-runners). What it updates and when: .github/renovate.json5,
-# whose `schedule` decides when pull requests are opened; the runs outside it refresh
-# the Dependency Dashboard and merge automerge PRs whose `validate` passed (Renovate
-# merges at most two per run, hence the hourly runs on batch day).
+# (components/ci/github-runners). What it updates: .github/renovate.json5. Every run
+# opens pull requests for new updates; automerge PRs whose `validate` passed are merged on
+# Saturdays only (`automergeSchedule`), at most two per run, hence the hourly runs then.
 #
 # It acts as its own GitHub App, never GITHUB_TOKEN: pull requests opened with that one
 # don't trigger `validate`. Set up once (components/ci/github-runners/README.md):
