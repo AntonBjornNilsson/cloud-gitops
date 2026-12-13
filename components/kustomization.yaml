@@ -35,6 +35,7 @@ resources:
   - security/trivy-operator/system-trivy-operator.yaml
 
   # Storage
+  - storage/cloudnative-pg/system-cloudnative-pg.yaml
   - storage/harbor/system-harbor.yaml
   - storage/snapshot-controller/system-snapshot-controller.yaml
   - storage/truenas-csi/system-truenas-csi.yaml

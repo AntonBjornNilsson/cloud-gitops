@@ -15,6 +15,7 @@ spec:
     - name: system-traefik
     - name: system-cert-manager-config
     - name: system-truenas-csi
+    - name: system-cloudnative-pg
   retryInterval: 1m0s
   timeout: 5m0s
   wait: true
