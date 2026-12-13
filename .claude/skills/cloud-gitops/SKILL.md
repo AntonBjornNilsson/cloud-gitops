@@ -239,7 +239,7 @@ Pod and its controller. Current exceptions:
   operator's `sysctler` init container stays privileged: it sets ip_forward and a Connector always gets it.
 - Root kept, but `allowPrivilegeEscalation: false` + RuntimeDefault seccomp: Home Assistant (s6, runtime pip installs),
   dispatcharr web/celery (su); ollama and vlagent (root but all capabilities dropped).
-- Privileged: UniFi OS Server (systemd as PID 1 runs its own MongoDB/Postgres/RabbitMQ); Coroot node-agent
+- Privileged: UniFi OS Server (systemd as PID 1 runs its own Postgres/RabbitMQ); Coroot node-agent
   (eBPF, with hostPID and the node's cgroupfs/tracefs/debugfs; the operator hardcodes its securityContext);
   Pyroscope's `alloy-ebpf` DaemonSet (eBPF CPU profiling, hostPID).
 - Kepler: root (RAPL `energy_uj` is root-only), hostPID, SYS_PTRACE and AppArmor unconfined (reads other processes'

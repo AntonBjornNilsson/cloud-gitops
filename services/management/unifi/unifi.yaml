@@ -9,7 +9,7 @@ metadata:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: unifi-os-nas
+  name: unifi-data
   namespace: unifi
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
@@ -40,17 +40,17 @@ spec:
     spec:
       # Stops systemd services cleanly (STOPSIGNAL SIGRTMIN+3)
       terminationGracePeriodSeconds: 120
-      # Services inside reach the host's port 11084 via host.docker.internal;
-      # here that's the pod itself
+      # Services inside reach the host's port 11084 under these names; here that's
+      # the pod itself
       hostAliases:
         - ip: 127.0.0.1
-          hostnames: ["host.docker.internal"]
+          hostnames: ["host.docker.internal", "host.containers.internal"]
       securityContext:
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: unifi
-          image: ghcr.io/lemker/unifi-os-server:v1.8.0
+          image: ghcr.io/lemker/unifi-os-server:v2.0.0
           # Privileged: systemd as PID 1 needs a writable cgroup tree and mounts
           # (allowlisted in the Kyverno policies)
           securityContext:
@@ -72,7 +72,7 @@ spec:
               containerPort: 3478
               protocol: UDP
             - name: discovery
-              containerPort: 10003
+              containerPort: 10002
               protocol: UDP
             - name: syslog
               containerPort: 5514
@@ -119,12 +119,6 @@ spec:
               mountPath: /srv
               subPath: srv
             - name: data
-              mountPath: /var/lib/unifi
-              subPath: unifi
-            - name: data
-              mountPath: /var/lib/mongodb
-              subPath: mongodb
-            - name: data
               mountPath: /etc/rabbitmq/ssl
               subPath: rabbitmq
             - name: run
@@ -140,7 +134,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: unifi-os-nas
+            claimName: unifi-data
         - name: run
           emptyDir:
             medium: Memory
@@ -187,6 +181,9 @@ spec:
       targetPort: 443
 ---
 # Device traffic on a fixed LAN IP; UOS_SYSTEM_IP above makes it the inform address.
+# Devices announce themselves by broadcast, which never reaches a LoadBalancer IP: point
+# them here with DHCP option 43 or a DNS name "unifi". (Upstream's alternative is a
+# hostNetwork relay pod, kubernetes/discovery-relay.yaml.)
 apiVersion: v1
 kind: Service
 metadata:
@@ -208,8 +205,8 @@ spec:
       targetPort: 3478
       protocol: UDP
     - name: discovery
-      port: 10003
-      targetPort: 10003
+      port: 10001
+      targetPort: 10002
       protocol: UDP
     - name: syslog
       port: 5514
@@ -276,7 +273,7 @@ spec:
               protocol: TCP
             - port: "3478"
               protocol: UDP
-            - port: "10003"
+            - port: "10002"
               protocol: UDP
             - port: "5514"
               protocol: UDP
