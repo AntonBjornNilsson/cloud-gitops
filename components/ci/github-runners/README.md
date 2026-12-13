@@ -180,7 +180,8 @@ Then `gh workflow run renovate -f dry_run=true` logs what it would do without ch
 For details, run it locally in a checkout; it only looks updates up:
 
 ```bash
-docker run --rm -v "$PWD:/repo:ro" -w /repo -e RENOVATE_PLATFORM=local -e RENOVATE_DOCKER_MAX_PAGES=10 -e LOG_LEVEL=debug ghcr.io/renovatebot/renovate:45
+docker run --rm -v "$PWD:/repo:ro" -w /repo -e RENOVATE_PLATFORM=local -e RENOVATE_DOCKER_MAX_PAGES=10 -e LOG_LEVEL=debug \
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' ghcr.io/renovatebot/renovate:45
 ```
 
 Two Renovate instances must never run on the same repository: they use the same branch names.
