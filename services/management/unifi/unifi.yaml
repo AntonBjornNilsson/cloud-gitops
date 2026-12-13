@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: unifi
-          image: ghcr.io/lemker/unifi-os-server:v1.8.0
+          image: ghcr.io/lemker/unifi-os-server:v2.0.0
           # Privileged: systemd as PID 1 needs a writable cgroup tree and mounts
           # (allowlisted in the Kyverno policies)
           securityContext:
