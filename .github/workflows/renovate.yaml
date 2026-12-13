@@ -53,7 +53,8 @@ jobs:
           # Commits through the API, so GitHub signs them as the App
           RENOVATE_PLATFORM_COMMIT: enabled
           RENOVATE_DRY_RUN: ${{ inputs.dry_run && 'full' || '' }}
-          LOG_LEVEL: info
+          # The updates found are only listed at debug level
+          LOG_LEVEL: ${{ inputs.dry_run && 'debug' || 'info' }}
         with:
           renovate-image: ${{ steps.image.outputs.name }}
           renovate-version: 45.25.3
