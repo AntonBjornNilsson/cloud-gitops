@@ -58,6 +58,13 @@
       ],
       datasourceTemplate: "docker",
     },
+    // CloudNativePG clusters: `imageName: <image>:<tag>`
+    {
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)(components|services)/.+\\.ya?ml$/"],
+      matchStrings: ["imageName: (?<depName>[a-z0-9.-]+\\.[a-z]+/[^\\s:]+):(?<currentValue>[^\\s\"@]+)"],
+      datasourceTemplate: "docker",
+    },
     // Renovate itself. From its GitHub releases, not the image: GHCR has no release
     // dates, so minimumReleaseAge would not apply
     {
