@@ -39,7 +39,7 @@ Concrete findings go into the private findings register (G2), not into this file
 | 1 | Know thyself: a census of the cluster | G2, G6 prep, I2/E8/A3 checks | Done 2026-11-23 |
 | 2 | The rulebooks: CIS, NSA/CISA, MITRE, OWASP, plus a Kubescape scan | G3, C1 | Done 2026-11-24 |
 | 3 | The floor under the pods: kube-bench, kubelet and API server | H1, H7/H8 (read) | Done 2026-11-24 |
-| 4 | Think like an attacker: a red-team run from a pod | G6 | |
+| 4 | Think like an attacker: a red-team run from a pod | G6 | Done 2026-12-13 |
 | 5 | What is worth stealing: data classification, threat model check | D8, G1 | |
 | | **Module 2: Visibility before enforcement** | | |
 | 6 | Who did what: Kubernetes audit logging | J1 | |
