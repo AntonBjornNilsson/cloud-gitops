@@ -25,7 +25,7 @@ spec:
   instances: 1
   # A disruption budget for a single instance would block node drains
   enablePDB: false
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
   bootstrap:
     initdb:
       database: registry
