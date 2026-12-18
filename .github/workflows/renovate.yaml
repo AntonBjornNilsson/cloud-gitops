@@ -61,5 +61,5 @@ jobs:
           LOG_LEVEL: info
         with:
           renovate-image: ${{ steps.image.outputs.name }}
-          renovate-version: 45.25.3
+          renovate-version: 45.38.0
           token: ${{ steps.app.outputs.token }}
