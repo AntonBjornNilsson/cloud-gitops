@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: nginx-echo
-          image: ghcr.io/mendhak/http-https-echo:43
+          image: ghcr.io/mendhak/http-https-echo:44
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
