@@ -104,7 +104,7 @@ spec:
         # pin that one instead, so Prowlarr's app sync keeps working. On a fresh volume there is
         # no config.xml yet: the second start (any restart) applies it.
         - name: api-key
-          image: sportarr/sportarr:4.1.13.1123@sha256:ce88de87dd33c517719833be3becdc47424e8f8896be0e4a02665841ed384f05
+          image: sportarr/sportarr:4.1.14.1124@sha256:e73f19029a806d71777a9274f08ce21675ab0b7c82323cd89350b9c366149ebd
           command:
             - sh
             - -c
@@ -189,7 +189,7 @@ spec:
               mountPath: /dev/net/tun
       containers:
         - name: sportarr
-          image: sportarr/sportarr:4.1.13.1123@sha256:ce88de87dd33c517719833be3becdc47424e8f8896be0e4a02665841ed384f05
+          image: sportarr/sportarr:4.1.14.1124@sha256:e73f19029a806d71777a9274f08ce21675ab0b7c82323cd89350b9c366149ebd
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
