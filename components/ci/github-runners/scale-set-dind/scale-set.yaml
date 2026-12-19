@@ -103,7 +103,7 @@ spec:
           # Ubuntu's AppArmor only lets known programs, by path, create a usable user
           # namespace. It knows /usr/bin/rootlesskit; the image has it in /usr/local/bin.
           - name: rootlesskit
-            image: docker:29.10.2-dind-rootless@sha256:050be9f76fef6484506bdafa3ff56fe4632d37dbc0c6ae961cf85be06a89da1a
+            image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
             command: ["cp", "/usr/local/bin/rootlesskit", "/out/rootlesskit"]
             securityContext:
               runAsUser: 1000
@@ -125,7 +125,7 @@ spec:
                 mountPath: /out
           # Native sidecar: started (and ready) before the runner, stopped after it
           - name: dockerd
-            image: docker:29.10.2-dind-rootless@sha256:050be9f76fef6484506bdafa3ff56fe4632d37dbc0c6ae961cf85be06a89da1a
+            image: docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9
             restartPolicy: Always
             args:
               - dockerd
