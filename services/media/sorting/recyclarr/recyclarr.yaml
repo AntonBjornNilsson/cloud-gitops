@@ -147,7 +147,7 @@ spec:
         # The server refuses to start without an API key (32+ characters). Only the CLI in
         # this same container uses it, so a fresh random key per pod start is enough.
         - name: api-key
-          image: ghcr.io/recyclarr/recyclarr:9.1.0
+          image: ghcr.io/recyclarr/recyclarr:9.2.0
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -169,7 +169,7 @@ spec:
               mountPath: /run/recyclarr
       containers:
         - name: recyclarr
-          image: ghcr.io/recyclarr/recyclarr:9.1.0
+          image: ghcr.io/recyclarr/recyclarr:9.2.0
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
