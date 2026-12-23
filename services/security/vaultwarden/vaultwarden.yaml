@@ -68,7 +68,7 @@ spec:
             value: "0"
       containers:
         - name: vaultwarden
-          image: vaultwarden/server:1.37.5
+          image: vaultwarden/server:1.38.0
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
