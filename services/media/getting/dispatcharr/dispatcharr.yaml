@@ -214,7 +214,7 @@ spec:
         # for the migrations of its own version (exits after 300s). With :latest each container
         # re-pulled on its own restart, so a new release left celery waiting on web forever.
         - name: web
-          image: ghcr.io/dispatcharr/dispatcharr:0.34.1
+          image: ghcr.io/dispatcharr/dispatcharr:0.35.1
           # Root: the entrypoint writes nginx/uwsgi config and drops to 1000 with su, which
           # needs the default capabilities (allowlisted in the Kyverno restricted policies)
           securityContext:
@@ -275,7 +275,7 @@ spec:
               subPath: "19"
               readOnly: true
         - name: celery
-          image: ghcr.io/dispatcharr/dispatcharr:0.34.1
+          image: ghcr.io/dispatcharr/dispatcharr:0.35.1
           securityContext:
             allowPrivilegeEscalation: false
           command:
