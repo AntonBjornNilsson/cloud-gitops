@@ -254,7 +254,7 @@ spec:
       initContainers:
         # The volume hides the image's /data; Tracearr needs both directories to exist
         - name: mkdirs
-          image: ghcr.io/connorgallopo/tracearr:latest@sha256:e40dd4576ff3278f8b2d134a7587745ecabce5d934780b5edb507da2dc47acea
+          image: ghcr.io/connorgallopo/tracearr:latest@sha256:6af09827a7b955f0da1592e610f2a906a248fbec7dbef3414d3c39f8bb0e1df9
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -272,7 +272,7 @@ spec:
               mountPath: /data
       containers:
         - name: tracearr
-          image: ghcr.io/connorgallopo/tracearr:latest@sha256:e40dd4576ff3278f8b2d134a7587745ecabce5d934780b5edb507da2dc47acea
+          image: ghcr.io/connorgallopo/tracearr:latest@sha256:6af09827a7b955f0da1592e610f2a906a248fbec7dbef3414d3c39f8bb0e1df9
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
