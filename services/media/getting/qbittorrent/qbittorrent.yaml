@@ -179,7 +179,7 @@ spec:
         # Server-X-5a, not Server-X-3a"). Fetch the current PIA list before the VPN starts.
         # Non-fatal: if PIA's list is unreachable, gluetun falls back to its built-in one.
         - name: gluetun-servers
-          image: qmcgaw/gluetun:v3.41.3
+          image: qmcgaw/gluetun:v3.41.4
           command:
             - /bin/sh
             - -c
@@ -201,7 +201,7 @@ spec:
         # Native sidecar: qBittorrent only starts once the VPN is up; the kill switch blocks
         # all egress outside the tunnel until then.
         - name: gluetun
-          image: qmcgaw/gluetun:v3.41.3
+          image: qmcgaw/gluetun:v3.41.4
           restartPolicy: Always
           # Root with NET_ADMIN for the tunnel and kill switch (allowlisted in the Kyverno
           # restricted policies); every other container in the pod runs as 1000.
