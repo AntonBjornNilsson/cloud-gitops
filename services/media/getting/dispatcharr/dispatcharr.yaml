@@ -150,7 +150,7 @@ spec:
             - name: pg-client
               mountPath: /out
         - name: gluetun
-          image: qmcgaw/gluetun:v3.41.3
+          image: qmcgaw/gluetun:v3.41.4
           restartPolicy: Always
           # Root with NET_ADMIN for the tunnel and kill switch (allowlisted in the Kyverno
           # restricted policies)
