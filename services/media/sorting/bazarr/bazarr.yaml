@@ -84,7 +84,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: run-dir
-          image: lscr.io/linuxserver/bazarr:latest@sha256:80949d78aac6b9b1fb7a242b480e74b0370a80be966fc14bdd2133ecd93098fa
+          image: lscr.io/linuxserver/bazarr:latest@sha256:8407a4208d7588b6dea994dec1e51268cf749c88d2931239d720fe01f0c44966
           command: ["mkdir", "-p", "/emptydir/run"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -102,7 +102,7 @@ spec:
               mountPath: /emptydir
       containers:
         - name: bazarr
-          image: lscr.io/linuxserver/bazarr:latest@sha256:80949d78aac6b9b1fb7a242b480e74b0370a80be966fc14bdd2133ecd93098fa
+          image: lscr.io/linuxserver/bazarr:latest@sha256:8407a4208d7588b6dea994dec1e51268cf749c88d2931239d720fe01f0c44966
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
